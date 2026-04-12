@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'>
+  <defs>
+    <linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'>
+      <stop offset='0%' stop-color='#3f1d2e'/>
+      <stop offset='55%' stop-color='#be185d'/>
+      <stop offset='100%' stop-color='#000000'/>
+    </linearGradient>
+  </defs>
+  <rect width='320' height='320' fill='url(#bg)'/>
+  <g opacity='0.22'><path d='M-20 320 L60 0 L96 0 L16 320 Z' fill='#fb7185'/><path d='M40 320 L120 0 L156 0 L76 320 Z' fill='#be185d'/><path d='M100 320 L180 0 L216 0 L136 320 Z' fill='#fb7185'/><path d='M160 320 L240 0 L276 0 L196 320 Z' fill='#be185d'/><path d='M220 320 L300 0 L336 0 L256 320 Z' fill='#fb7185'/><path d='M280 320 L360 0 L396 0 L316 320 Z' fill='#be185d'/></g>
+  <circle cx='160' cy='124' r='68' fill='#05070d' opacity='0.58'/>
+  <rect x='52' y='210' width='216' height='86' rx='20' fill='#05070d' opacity='0.62'/>
+  <text x='160' y='146' text-anchor='middle' fill='#f4d03f' font-size='40' font-family='Press Start 2P, monospace'>SC</text>
+  <text x='160' y='248' text-anchor='middle' fill='white' font-size='14' letter-spacing='1.2' font-family='VT323, monospace'>VERT // ID-011</text>
+  <text x='160' y='260' text-anchor='middle' fill='white' opacity='0.85' font-size='12' font-family='VT323, monospace'>STEVE CABALLERO</text>
+</svg>
