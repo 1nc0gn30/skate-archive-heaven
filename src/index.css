@@ -1,103 +1,75 @@
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-game: "Press Start 2P", system-ui;
-  --font-mono: "VT323", monospace;
+  --font-game: "Press Start 2P", ui-monospace, monospace;
+  --font-sans: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
 :root {
-  --ps-blue: #1a1a2e;
+  --bg-canvas: #080a10;
+  --bg-surface: #101420;
+  --bg-elevated: #161c2c;
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.22);
   --ps-gold: #f4d03f;
-  --ps-red: #e74c3c;
-  --ps-green: #2ecc71;
-  --ps-accent: #f1c40f;
-  --neversoft-red: #ff0000;
+  --ps-gold-dim: rgba(244, 208, 63, 0.14);
+  --ps-red: #ef4444;
+  --ps-green: #22c55e;
+  --text-primary: #f8fafc;
+  --text-secondary: #b8c2d6;
+  --text-muted: #8a96ad;
 }
 
-/* Cassette Tape UI - Secret Tape Style */
-.cassette-tape {
-  width: 40px;
-  height: 24px;
-  background: #eee;
-  border: 3px solid #000;
-  position: relative;
-  border-radius: 3px;
-  overflow: hidden;
-  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  transform: rotate(-2deg);
+html {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  scroll-behavior: smooth;
 }
 
-.cassette-tape.collected {
-  background: #fff;
-  border-color: #000;
-  box-shadow: 0 0 20px rgba(255, 255, 255, 0.8), 4px 4px 0px #000;
-  transform: rotate(0deg) scale(1.1);
+body {
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-.cassette-tape::before {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 4px;
-  right: 4px;
-  height: 10px;
-  background: #ccc;
-  border: 1px solid #999;
-  border-radius: 1px;
+/* Focus visibility */
+a,
+button,
+input,
+select,
+[role="button"] {
+  outline: none;
 }
 
-.cassette-tape.collected::before {
-  background: #f4d03f;
-  border-color: #d4ac0d;
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--ps-gold);
+  outline-offset: 2px;
 }
 
-.cassette-tape::after {
-  content: '';
-  position: absolute;
-  bottom: 3px;
-  left: 10px;
-  width: 6px;
-  height: 6px;
-  background: #333;
-  border-radius: 50%;
-  box-shadow: 14px 0 0 #333;
-}
-
-.cassette-tape.collected::after {
-  background: #000;
-  box-shadow: 14px 0 0 #000;
-}
-
-.cassette-tape .tape-label {
-  position: absolute;
-  top: 4px;
-  left: 0;
-  width: 100%;
-  text-align: center;
-  font-size: 4px;
-  font-family: sans-serif;
-  color: #666;
-  font-weight: bold;
-  text-transform: uppercase;
-}
-
-/* Mini Cassette Tape for Navbar HUD */
+/* Mini Cassette Tape for HUD */
 .cassette-tape-mini {
-  width: 20px;
-  height: 12px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  width: 22px;
+  height: 13px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   position: relative;
-  border-radius: 1px;
-  transition: all 0.3s ease;
+  border-radius: 2px;
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .cassette-tape-mini.collected {
-  background: #f4d03f;
-  border-color: #fff;
-  box-shadow: 0 0 10px rgba(244, 208, 63, 0.5);
-  transform: scale(1.1);
+  background: var(--ps-gold);
+  border-color: #ffffff;
+  box-shadow: 0 0 10px rgba(244, 208, 63, 0.45);
+  transform: scale(1.08);
 }
 
 .cassette-tape-mini::after {
@@ -107,264 +79,109 @@
   left: 4px;
   width: 3px;
   height: 3px;
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.35);
   border-radius: 50%;
-  box-shadow: 8px 0 0 rgba(255, 255, 255, 0.3);
+  box-shadow: 9px 0 0 rgba(255, 255, 255, 0.35);
 }
 
 .cassette-tape-mini.collected::after {
-  background: #000;
-  box-shadow: 8px 0 0 #000;
+  background: #080a10;
+  box-shadow: 9px 0 0 #080a10;
 }
 
-/* Scrollbar Hide */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.tooltip-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.tooltip-bubble {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%) translateY(4px);
-  padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(0, 0, 0, 0.92);
-  color: #f4d03f;
-  font-family: 'VT323', monospace;
-  font-size: 14px;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s ease;
-  z-index: 180;
-}
-
-.tooltip-wrap:hover .tooltip-bubble,
-.tooltip-wrap:focus-within .tooltip-bubble {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-/* Modern Card Style */
-.modern-card {
-  background: rgba(255, 255, 255, 0.03);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.modern-card:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: #f4d03f;
-  transform: translateY(-4px);
-}
-
+/* Eyeball emblem */
 .eyeball-logo {
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   position: relative;
-  background: white;
+  background: #ffffff;
   border-radius: 50%;
-  border: 4px solid black;
+  border: 3px solid #080a10;
   overflow: hidden;
-  box-shadow: 0 0 15px rgba(255,0,0,0.5);
+  box-shadow: 0 0 0 1px rgba(244, 208, 63, 0.55), 0 0 14px rgba(239, 68, 68, 0.35);
+  flex-shrink: 0;
 }
 
 .eyeball-iris {
   position: absolute;
-  width: 24px;
-  height: 24px;
-  background: #ff0000;
+  width: 20px;
+  height: 20px;
+  background: #dc2626;
   border-radius: 50%;
   top: 50%;
   left: 50%;
   transform: translate(calc(-50% + var(--eye-x, 0px)), calc(-50% + var(--eye-y, 0px)));
-  border: 2px solid black;
-  transition: transform 120ms linear;
+  border: 2px solid #080a10;
+  transition: transform 100ms linear;
 }
 
 .eyeball-pupil {
   position: absolute;
-  width: 8px;
-  height: 8px;
-  background: black;
+  width: 7px;
+  height: 7px;
+  background: #080a10;
   border-radius: 50%;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
 }
 
-body {
-  margin: 0;
-  background-color: #000;
-  color: #fff;
-  overflow-x: hidden;
-  font-family: 'VT323', monospace;
-}
-
-a,
-button,
-input,
-[role="button"] {
-  outline: none;
-}
-
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-[role="button"]:focus-visible {
-  outline: 2px solid var(--ps-gold);
-  outline-offset: 2px;
-}
-
-/* CRT Scanline Effect */
+/* Subtle CRT grain — quiet enough to never reduce legibility */
 .crt-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    rgba(18, 16, 16, 0) 50%,
-    rgba(0, 0, 0, 0.1) 50%
-  ),
-  linear-gradient(
-    90deg,
-    rgba(255, 0, 0, 0.03),
-    rgba(0, 255, 0, 0.01),
-    rgba(0, 0, 255, 0.03)
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0) 0px,
+    rgba(255, 255, 255, 0) 2px,
+    rgba(0, 0, 0, 0.08) 3px
   );
-  background-size: 100% 3px, 2px 100%;
   pointer-events: none;
-  z-index: 9999;
+  z-index: 60;
 }
 
-.scanline-anim {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100px;
-  background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.05), transparent);
-  opacity: 0.5;
-  pointer-events: none;
-  z-index: 9998;
-  animation: scanline 8s linear infinite;
+/* Subtle carbon background texture */
+.bg-carbon-grid {
+  background-image:
+    radial-gradient(circle at 18% 0%, rgba(244, 208, 63, 0.08), transparent 42%),
+    radial-gradient(circle at 82% 10%, rgba(59, 130, 246, 0.08), transparent 45%),
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
 }
 
-@keyframes scanline {
-  0% { transform: translateY(-100px); }
-  100% { transform: translateY(100vh); }
+/* Archive Card */
+.archive-card {
+  background: rgba(16, 20, 32, 0.82);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
 }
 
-@keyframes gradient-slow {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+.archive-card:hover {
+  background: rgba(22, 28, 44, 0.94);
+  border-color: rgba(244, 208, 63, 0.65);
+  transform: translateY(-2px);
 }
 
-.animate-gradient-slow {
-  background-size: 200% 200%;
-  animation: gradient-slow 15s ease infinite;
-}
-
-.crt-flicker {
-  animation: flicker 0.15s infinite;
-}
-
-@keyframes flicker {
-  0% { opacity: 0.97; }
-  50% { opacity: 0.9; }
-  100% { opacity: 0.98; }
-}
-
-/* PS1 Style Borders */
-.ps-border {
-  border: 4px solid #fff;
-  box-shadow: 4px 4px 0px rgba(255, 255, 255, 0.2);
-}
-
-.ps-button {
-  background: #333;
-  border: 4px solid #fff;
-  color: #fff;
-  padding: 8px 16px;
-  font-family: 'Press Start 2P', cursive;
-  font-size: 10px;
-  text-transform: uppercase;
-  transition: all 0.1s;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.ps-button:hover {
-  background: var(--ps-gold);
-  color: #000;
-  border-color: #000;
-}
-
-.ps-button:active {
-  transform: scale(0.95);
+.archive-panel {
+  background: rgba(16, 20, 32, 0.88);
+  border: 1px solid var(--border-subtle);
 }
 
 .special-meter-glow {
-  box-shadow: 0 0 15px var(--ps-gold), 0 0 30px #f39c12;
-  animation: pulse-glow 0.5s infinite alternate;
-}
-
-@keyframes pulse-glow {
-  from { box-shadow: 0 0 10px var(--ps-gold); }
-  to { box-shadow: 0 0 30px var(--ps-gold); }
+  box-shadow: 0 0 12px rgba(244, 208, 63, 0.65);
 }
 
 .font-game {
-  font-family: 'Press Start 2P', cursive;
+  font-family: var(--font-game);
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 12px;
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
-
-::-webkit-scrollbar-track {
-  background: #000;
-  border-left: 2px solid #fff;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #fff;
-  border: 2px solid #000;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--ps-gold);
-}
-
-/* High Contrast Utilities */
-.text-happy {
-  color: var(--ps-gold);
-  text-shadow: 2px 2px 0px #000;
-}
-
-.bg-happy {
-  background-color: var(--ps-gold);
-  color: #000;
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

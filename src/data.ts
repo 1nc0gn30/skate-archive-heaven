@@ -15,6 +15,7 @@ export interface Brand {
   name: string;
   founded: string;
   founder: string;
+  category: 'Decks' | 'Hardware' | 'Media' | 'Footwear';
   description: string;
 }
 
@@ -22,7 +23,9 @@ export interface Video {
   id: string;
   title: string;
   year: string;
-  brand?: string;
+  brand: string;
+  director: string;
+  description: string;
   skaters: string[];
   link: string;
 }
@@ -504,239 +507,367 @@ export const BRANDS: Brand[] = [
     name: "Powell Peralta",
     founded: "1978",
     founder: "George Powell & Stacy Peralta",
-    description: "Home of the Bones Brigade, one of the most iconic teams in history."
+    category: "Decks",
+    description: "Home of the Bones Brigade, pioneering composite deck construction, iconic Vernon Courtlandt Johnson artwork, and full-length VHS skate videos."
   },
   {
     id: "b2",
     name: "Santa Cruz",
     founded: "1973",
     founder: "Richard Novak, Doug Haut, Jay Shuirman",
-    description: "The oldest continuous skateboard company in the world, famous for the Screaming Hand logo."
+    category: "Decks",
+    description: "The oldest continuous skateboard company in the world, famous for Jim Phillips' Screaming Hand graphic and precision pressed maple decks."
   },
   {
     id: "b3",
     name: "Girl Skateboards",
     founded: "1993",
     founder: "Rick Howard, Mike Carroll, Megan Baltimore, Spike Jonze",
-    description: "A brand that defined the 90s aesthetic with technical skating and creative videos."
+    category: "Decks",
+    description: "Skater-owned powerhouse that defined 1990s and 2000s street aesthetics through technical skating and Spike Jonze's inventive cinema."
   },
   {
     id: "b4",
     name: "Baker Skateboards",
     founded: "2000",
     founder: "Andrew Reynolds",
-    description: "Known for its raw, 'Baker 2G' style and iconic logo."
+    category: "Decks",
+    description: "Known for its unfiltered, raw street ethos, the Baker 2G / Baker 3 video lineage, and one of the most recognizable stencil logos in skateboarding."
   },
   {
     id: "b5",
     name: "Zero Skateboards",
     founded: "1996",
     founder: "Jamie Thomas",
-    description: "Defined the 'leap of faith' era of massive drops and handrails."
+    category: "Decks",
+    description: "Defined the late-90s and 2000s era of heavy gaps, big handrails, and stark black-and-white skull iconography."
   },
   {
     id: "b6",
     name: "Antihero Skateboards",
     founded: "1995",
     founder: "Julien Stranger",
-    description: "The quintessential 'skater's brand', known for its raw, DIY, and non-conformist attitude."
+    category: "Decks",
+    description: "The quintessential skater's brand out of Deluxe Distribution in San Francisco, known for raw all-terrain speed and DIY punk ethos."
   },
   {
     id: "b7",
     name: "Thrasher Magazine",
     founded: "1981",
     founder: "Eric Swenson, Fausto Vitello",
-    description: "The 'Skateboarder's Bible', defining the culture for decades."
+    category: "Media",
+    description: "San Francisco's 'Skateboarder's Bible', home of the annual Skater of the Year (SOTY) award and decades of street and transition documentation."
   },
   {
     id: "b8",
     name: "Shorty's",
     founded: "1992",
     founder: "Tony Buyalos",
-    description: "Originally a hardware company, it became a massive board brand in the 90s with Muska and Smolik."
+    category: "Hardware",
+    description: "Started with Doh-Doh bushings and Black Panthers bearings before exploding in the late 1990s with Chad Muska, Peter Smolik, and Fulfill the Dream."
   },
   {
     id: "b9",
     name: "Flip Skateboards",
     founded: "1991",
     founder: "Jeremy Fox, Ian Deacon",
-    description: "Moved from the UK to California and dominated the 2000s with the 'Sorry' video series."
+    category: "Decks",
+    description: "Relocated from the UK to California and reshaped early-2000s street progression with Geoff Rowley, Arto Saari, Tom Penny, and the Sorry series."
   },
   {
     id: "b10",
     name: "World Industries",
     founded: "1987",
     founder: "Steve Rocco, Rodney Mullen",
-    description: "The brand that changed everything, introducing the modern street skating era and controversial graphics."
+    category: "Decks",
+    description: "Disrupted the 1980s industry with rider-driven marketing, modern symmetrical popsicle deck shapes, and irreverent cartoon graphics."
   },
   {
     id: "b11",
     name: "Element Skateboards",
     founded: "1992",
     founder: "Johnny Schillereff",
-    description: "Focused on nature, art, and a positive message, becoming one of the largest brands in the world."
+    category: "Decks",
+    description: "Built around the Wind, Water, Fire, and Earth motif, pairing environmental imagery with a globally influential team and skate camp network."
   },
   {
     id: "b12",
     name: "Plan B Skateboards",
     founded: "1991",
     founder: "Mike Ternasky",
-    description: "The original super-team, known for technical progression and legendary video parts."
+    category: "Decks",
+    description: "The original skateboarding super-team that elevated technical street and vert filming to feature standards with Questionable and Virtual Reality."
   },
   {
     id: "b13",
     name: "Toy Machine",
     founded: "1993",
     founder: "Ed Templeton",
-    description: "A creative powerhouse known for Ed's unique art and a raw, influential team."
+    category: "Decks",
+    description: "Artist-led deck company driven by Ed Templeton's hand-drawn characters and a lineage of raw, high-energy teams from Welcome to Hell onward."
   },
   {
     id: "b14",
     name: "Almost Skateboards",
     founded: "2003",
     founder: "Rodney Mullen & Daewon Song",
-    description: "Founded by two of the most technical skaters ever, focusing on innovation and fun."
+    category: "Decks",
+    description: "Co-founded by two of skateboarding's most technical innovators, experimenting with carbon-fiber Impact deck construction and playful creativity."
   },
   {
     id: "b15",
     name: "Enjoi",
     founded: "2000",
     founder: "Marc Johnson",
-    description: "Known for its humorous approach, panda logo, and creative team."
+    category: "Decks",
+    description: "Celebrated for self-aware humor, the iconic panda logo, and Bag of Suck's mix of technical precision and joyful improvisation."
   },
   {
     id: "b16",
     name: "DGK",
     founded: "2002",
     founder: "Stevie Williams",
-    description: "Dirty Ghetto Kids, representing the inner-city skate culture with style."
+    category: "Decks",
+    description: "Dirty Ghetto Kids brought East Coast Love Park grit, hip-hop culture, and technical street heritage into an enduring rider-owned brand."
   },
   {
     id: "b17",
     name: "Primitive Skateboarding",
     founded: "2014",
     founder: "Paul Rodriguez",
-    description: "A modern powerhouse known for its elite technical team and high-quality production."
+    category: "Decks",
+    description: "Modern technical powerhouse built around Paul Rodriguez, Tiago Lemos, Carlos Ribeiro, and Miles Silvas with crisp HD video production."
   },
   {
     id: "b18",
     name: "Independent Truck Company",
     founded: "1978",
     founder: "Richard Novak, Jay Shuirman, Fausto Vitello, Eric Swenson",
-    description: "The standard for skateboard trucks, known for the iconic cross logo and 'Built to Grind'."
+    category: "Hardware",
+    description: "The industry benchmark for skateboard trucks since Stage 1, engineered for turn geometry, grind durability, and the 'Built to Grind' standard."
   },
   {
     id: "b19",
     name: "Spitfire Wheels",
     founded: "1987",
     founder: "Fausto Vitello",
-    description: "The most famous wheel brand in skating, known for the 'Bighead' logo and high-performance urethane."
+    category: "Hardware",
+    description: "San Francisco urethane leader behind the Bighead graphic and Formula Four compound prized for flatspot resistance and predictable slide."
   },
   {
     id: "b20",
     name: "DC Shoes",
     founded: "1994",
     founder: "Ken Block & Damon Way",
-    description: "A pioneer in technical skate footwear, sponsoring some of the biggest names in history."
+    category: "Footwear",
+    description: "Pioneered technical skate footwear engineering in the 1990s and backed landmark moments from The DC Video to Danny Way's Mega Ramp."
   }
 ];
 
+function youtubeArchiveSearch(query: string): string {
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+}
+
 export const VIDEOS: Video[] = [
+  {
+    id: "v6",
+    title: "The Search for Animal Chin",
+    year: "1987",
+    brand: "Powell Peralta",
+    director: "Stacy Peralta",
+    description: "The Bones Brigade's narrative road-trip classic culminating on the legendary double-spine Chin Ramp in the desert.",
+    skaters: ["Tony Hawk", "Steve Caballero", "Lance Mountain", "Mike McGill", "Tommy Guerrero"],
+    link: youtubeArchiveSearch("Powell Peralta The Search for Animal Chin 1987 skate video")
+  },
   {
     id: "v1",
     title: "Video Days",
     year: "1991",
     brand: "Blind",
+    director: "Spike Jonze",
+    description: "Widely cited as the blueprint for modern street skate videos, pairing raw 16mm/VHS charm with Mark Gonzales, Jason Lee, and a young Guy Mariano.",
     skaters: ["Mark Gonzales", "Guy Mariano", "Jason Lee", "Rudy Johnson", "Jordan Richter"],
-    link: "https://www.youtube.com/watch?v=0W_vP99-X-M"
+    link: youtubeArchiveSearch("Blind Video Days 1991 full skate video")
+  },
+  {
+    id: "v13",
+    title: "Questionable",
+    year: "1992",
+    brand: "Plan B",
+    director: "Mike Ternasky",
+    description: "Plan B's debut reset technical street expectations overnight with Pat Duffy's rail breakthroughs, Mike Carroll's switch skills, and Rodney Mullen's street pivot.",
+    skaters: ["Rodney Mullen", "Mike Carroll", "Pat Duffy", "Colin McKay", "Sean Sheffey"],
+    link: youtubeArchiveSearch("Plan B Questionable 1992 full skate video")
+  },
+  {
+    id: "v14",
+    title: "Virtual Reality",
+    year: "1993",
+    brand: "Plan B",
+    director: "Mike Ternasky",
+    description: "Refined Plan B's progression-first vision with Rodney Mullen's darkslide debut, Rick Howard's smooth ledge lines, and high-impact vert skating.",
+    skaters: ["Rodney Mullen", "Rick Howard", "Mike Carroll", "Pat Duffy", "Colin McKay"],
+    link: youtubeArchiveSearch("Plan B Virtual Reality 1993 skate video")
   },
   {
     id: "v2",
     title: "Welcome to Hell",
     year: "1996",
     brand: "Toy Machine",
-    skaters: ["Jamie Thomas", "Ed Templeton", "Elissa Steamer", "Donny Barley"],
-    link: "https://www.youtube.com/watch?v=766R5i-7XyU"
+    director: "Jamie Thomas",
+    description: "A fierce, high-impact watershed tape that pushed big handrails forward and introduced Elissa Steamer's trailblazing street part.",
+    skaters: ["Jamie Thomas", "Ed Templeton", "Elissa Steamer", "Donny Barley", "Brian Anderson"],
+    link: youtubeArchiveSearch("Toy Machine Welcome to Hell 1996 full skate video")
   },
   {
     id: "v3",
     title: "Mouse",
     year: "1996",
     brand: "Girl",
-    skaters: ["Eric Koston", "Guy Mariano", "Mike Carroll", "Keenan Milton"],
-    link: "https://www.youtube.com/watch?v=f-B8F-Xf-jA"
+    director: "Spike Jonze",
+    description: "Blended surreal visual comedy with silky technical street mastery from Eric Koston, Guy Mariano, Mike Carroll, and Keenan Milton.",
+    skaters: ["Eric Koston", "Guy Mariano", "Mike Carroll", "Rick Howard", "Keenan Milton"],
+    link: youtubeArchiveSearch("Girl Skateboards Mouse 1996 full skate video")
   },
   {
     id: "v4",
     title: "The End",
     year: "1998",
     brand: "Birdhouse",
-    skaters: ["Tony Hawk", "Andrew Reynolds", "Jeremy Klein", "Heath Kirchart"],
-    link: "https://www.youtube.com/watch?v=8mG_N-i-f-Y"
-  },
-  {
-    id: "v5",
-    title: "Fully Flared",
-    year: "2007",
-    brand: "Lakai",
-    skaters: ["Guy Mariano", "Marc Johnson", "Mike Mo Capaldi", "Lucas Puig"],
-    link: "https://www.youtube.com/watch?v=vW-p_v-v-v"
-  },
-  {
-    id: "v6",
-    title: "Search for Animal Chin",
-    year: "1987",
-    brand: "Powell Peralta",
-    skaters: ["Tony Hawk", "Steve Caballero", "Lance Mountain", "Mike McGill"],
-    link: "https://www.youtube.com/watch?v=0-0-0-0"
-  },
-  {
-    id: "v7",
-    title: "Stay Gold",
-    year: "2010",
-    brand: "Emerica",
-    skaters: ["Andrew Reynolds", "Leo Romero", "Jerry Hsu", "Brandon Westgate"],
-    link: "https://www.youtube.com/watch?v=0-0-0-0"
-  },
-  {
-    id: "v8",
-    title: "Yeah Right!",
-    year: "2003",
-    brand: "Girl",
-    skaters: ["Eric Koston", "Mike Carroll", "Rick McCrank", "Paul Rodriguez"],
-    link: "https://www.youtube.com/watch?v=0-0-0-0"
+    director: "Jamie Mosberg",
+    description: "Cinema-budget storytelling featuring Andrew Reynolds' iconic frontside flips, Tony Hawk's vert aerials, and Heath Kirchart's raw street assault.",
+    skaters: ["Tony Hawk", "Andrew Reynolds", "Heath Kirchart", "Bucky Lasek", "Steve Berra"],
+    link: youtubeArchiveSearch("Birdhouse The End 1998 skate video")
   },
   {
     id: "v9",
     title: "Fulfill the Dream",
     year: "1998",
     brand: "Shorty's",
-    skaters: ["Chad Muska", "Steve Olson", "Peter Smolik", "Toan Nguyen"],
-    link: "https://www.youtube.com/watch?v=0-0-0-0"
-  },
-  {
-    id: "v10",
-    title: "Sorry",
-    year: "2002",
-    brand: "Flip",
-    skaters: ["Geoff Rowley", "Arto Saari", "Mark Appleyard", "Tom Penny"],
-    link: "https://www.youtube.com/watch?v=0-0-0-0"
+    director: "Aaron Meza",
+    description: "Captured late-90s hip-hop street energy at its peak with Chad Muska's iconic boombox lines and Peter Smolik's technical ledges.",
+    skaters: ["Chad Muska", "Peter Smolik", "Steve Olson", "Toan Nguyen", "Sammy Baptista"],
+    link: youtubeArchiveSearch("Shortys Fulfill the Dream 1998 skate video")
   },
   {
     id: "v11",
     title: "The Storm",
     year: "1999",
     brand: "Osiris",
-    skaters: ["Jerry Hsu", "Dave Mayhew", "Peter Smolik", "Tyrone Olson"],
-    link: "https://www.youtube.com/watch?v=0-0-0-0"
+    director: "Greg Hunt",
+    description: "Turn-of-the-millennium footwear team classic featuring Jerry Hsu's breakout technical creativity and monumental West Coast spots.",
+    skaters: ["Jerry Hsu", "Dave Mayhew", "Peter Smolik", "Tyrone Olson", "Tom Penny"],
+    link: youtubeArchiveSearch("Osiris The Storm 1999 skate video")
   },
   {
     id: "v12",
     title: "Misled Youth",
     year: "1999",
     brand: "Zero",
-    skaters: ["Jamie Thomas", "Adrian Lopez", "Matt Mumford", "Erikston"],
-    link: "https://www.youtube.com/watch?v=0-0-0-0"
+    director: "Jamie Thomas",
+    description: "Cemented Zero's heavy-rail reputation with Jamie Thomas's legendary Leap of Faith attempt and relentless stair-and-rail assaults.",
+    skaters: ["Jamie Thomas", "Adrian Lopez", "Matt Mumford", "Chris Cole"],
+    link: youtubeArchiveSearch("Zero Misled Youth 1999 full skate video")
+  },
+  {
+    id: "v15",
+    title: "Photosynthesis",
+    year: "2000",
+    brand: "Alien Workshop",
+    director: "Joe Castrucci",
+    description: "A moody East Coast visual landmark showcasing Josh Kalis at Love Park, Jason Dill's artistry, and Anthony Pappalardo's effortless lines.",
+    skaters: ["Josh Kalis", "Jason Dill", "Anthony Pappalardo", "Rob Dyrdek", "Fred Gall"],
+    link: youtubeArchiveSearch("Alien Workshop Photosynthesis 2000 skate video")
+  },
+  {
+    id: "v10",
+    title: "Sorry",
+    year: "2002",
+    brand: "Flip",
+    director: "Fred Mortagne",
+    description: "Narrated by Johnny Rotten, Sorry combined European precision with raw California street danger via Geoff Rowley, Arto Saari, Tom Penny, and Ali Boulala.",
+    skaters: ["Geoff Rowley", "Arto Saari", "Mark Appleyard", "Tom Penny", "Ali Boulala"],
+    link: youtubeArchiveSearch("Flip Sorry 2002 full skate video")
+  },
+  {
+    id: "v8",
+    title: "Yeah Right!",
+    year: "2003",
+    brand: "Girl",
+    director: "Spike Jonze & Ty Evans",
+    description: "Pioneered green-screen 'invisible board' sequences and high-speed phantom camera cinematography alongside timeless parts from Eric Koston and Paul Rodriguez.",
+    skaters: ["Eric Koston", "Mike Carroll", "Rick McCrank", "Paul Rodriguez", "Marc Johnson"],
+    link: youtubeArchiveSearch("Girl Skateboards Yeah Right 2003 full skate video")
+  },
+  {
+    id: "v16",
+    title: "Baker 3",
+    year: "2005",
+    brand: "Baker",
+    director: "Beagle (Justin Eldridge)",
+    description: "The pinnacle of chaotic, raw VX1000 street skating led by Andrew Reynolds' legendary closer, Dustin Dollin, Bryan Herman, and Terry Kennedy.",
+    skaters: ["Andrew Reynolds", "Dustin Dollin", "Bryan Herman", "Terry Kennedy", "Jim Greco"],
+    link: youtubeArchiveSearch("Baker 3 2005 full skate video")
+  },
+  {
+    id: "v5",
+    title: "Fully Flared",
+    year: "2007",
+    brand: "Lakai",
+    director: "Ty Evans, Spike Jonze & Cory Weincheque",
+    description: "Opened with an unforgettable pyrotechnic slow-motion sequence and delivered career-defining parts from Guy Mariano, Marc Johnson, and Lucas Puig.",
+    skaters: ["Guy Mariano", "Marc Johnson", "Lucas Puig", "Rodrigo TX", "Eric Koston"],
+    link: youtubeArchiveSearch("Lakai Fully Flared 2007 full skate video")
+  },
+  {
+    id: "v17",
+    title: "Mind Field",
+    year: "2009",
+    brand: "Alien Workshop",
+    director: "Greg Hunt",
+    description: "Super 8 film grain meets crisp HD in an atmospheric masterpiece starring Dylan Rieder, Heath Kirchart, Anthony Van Engelen, and Jake Johnson.",
+    skaters: ["Dylan Rieder", "Heath Kirchart", "Anthony Van Engelen", "Jake Johnson", "Silas Baxter-Neal"],
+    link: youtubeArchiveSearch("Alien Workshop Mind Field 2009 skate video")
+  },
+  {
+    id: "v7",
+    title: "Stay Gold",
+    year: "2010",
+    brand: "Emerica",
+    director: "Jon Miner",
+    description: "Pure, unadorned street skating at its zenith—Andrew Reynolds' relentless perfectionism alongside Leo Romero, Jerry Hsu, and Brandon Westgate.",
+    skaters: ["Andrew Reynolds", "Leo Romero", "Jerry Hsu", "Brandon Westgate", "Collin Provost"],
+    link: youtubeArchiveSearch("Emerica Stay Gold 2010 full skate video")
+  },
+  {
+    id: "v18",
+    title: "Pretty Sweet",
+    year: "2012",
+    brand: "Girl & Chocolate",
+    director: "Ty Evans, Spike Jonze & Cory Weincheque",
+    description: "High-definition multi-camera spectacle uniting Girl and Chocolate's rosters—Sean Malto, Guy Mariano, Raven Tershy, and Cory Kennedy.",
+    skaters: ["Sean Malto", "Guy Mariano", "Raven Tershy", "Cory Kennedy", "Eric Koston"],
+    link: youtubeArchiveSearch("Girl Chocolate Pretty Sweet 2012 skate video")
+  },
+  {
+    id: "v19",
+    title: "Propeller",
+    year: "2015",
+    brand: "Vans",
+    director: "Greg Hunt",
+    description: "Vans' first full-length skate film bridging five decades of heritage—Anthony Van Engelen's SOTY closer, Gilbert Crockett, Elijah Berle, and Tony Trujillo.",
+    skaters: ["Anthony Van Engelen", "Gilbert Crockett", "Elijah Berle", "Tony Trujillo", "Curren Caples"],
+    link: youtubeArchiveSearch("Vans Propeller 2015 full skate video")
+  },
+  {
+    id: "v20",
+    title: "Blessed",
+    year: "2018",
+    brand: "Supreme",
+    director: "William Strobeck",
+    description: "Kinetic New York street document propelled by Tyshawn Jones' SOTY-clinching pop, Na-kel Smith, and breakout teenager Kader Sylla.",
+    skaters: ["Tyshawn Jones", "Na-kel Smith", "Kader Sylla", "Sean Pablo", "Mark Gonzales"],
+    link: youtubeArchiveSearch("Supreme Blessed 2018 skate video")
   }
 ];
 

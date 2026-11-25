@@ -1,739 +1,1429 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Users, 
-  Shield, 
-  Video as VideoIcon, 
-  ChevronRight, 
-  X,
-  Volume2,
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Bookmark,
+  Check,
+  ChevronRight,
+  Clock,
+  Coffee,
+  Copy,
+  Download,
+  ExternalLink,
+  FileJson,
+  FileText,
   Gamepad2,
+  HelpCircle,
+  Music,
+  RotateCcw,
+  Search,
+  Shield,
   SkipForward,
-  Music
+  Users,
+  Video as VideoIcon,
+  Volume2,
+  X,
 } from 'lucide-react';
-import { SKATERS, BRANDS, VIDEOS, GAMES, SOUNDTRACK, Video, Game, SKATER_IMAGES, getSkaterTrick } from './data';
+import {
+  BRANDS,
+  GAMES,
+  SKATERS,
+  SKATER_IMAGES,
+  SOUNDTRACK,
+  VIDEOS,
+  getSkaterTrick,
+  type Brand,
+  type Game,
+  type Skater,
+  type Video,
+} from './data';
+import {
+  DECADES,
+  TIMELINE_EVENTS,
+  TRIVIA_QUESTIONS,
+  type Decade,
+  type TimelineCategory,
+} from './data-history';
+import {
+  BRAND_CATEGORIES,
+  DEFAULT_QUIZ_STATS,
+  STYLE_CATEGORIES,
+  buildArchiveJsonExport,
+  buildArchiveMarkdownExport,
+  filterBrands,
+  filterGames,
+  filterSkaters,
+  filterTimeline,
+  filterVideos,
+  loadBookmarks,
+  loadQuizStats,
+  makeBookmarkKey,
+  saveBookmarks,
+  saveQuizStats,
+  type ArchiveEntityType,
+  type BrandCategoryFilter,
+  type QuizStats,
+  type StyleCategory,
+} from './lib/archive';
+import { TimelineView } from './components/TimelineView';
+import { TriviaView } from './components/TriviaView';
 
-type Tab = 'skaters' | 'brands' | 'videos' | 'games';
-type ArchiveItem = {
-  id: string;
-  description: string;
-  name?: string;
-  title?: string;
-  era?: string;
-  founded?: string;
-  year?: string;
-  style?: string;
-  founder?: string;
-  platform?: string;
-  notableVideos?: string[];
-  logo?: string;
-  url?: string;
-  link?: string;
-};
+type Tab = 'skaters' | 'brands' | 'videos' | 'games' | 'timeline' | 'trivia';
+type ExportScope = 'filtered' | 'saved' | 'full';
+
+type SelectedArchiveEntry =
+  | { type: 'skater'; data: Skater }
+  | { type: 'brand'; data: Brand }
+  | { type: 'video'; data: Video }
+  | { type: 'game'; data: Game };
+
+const STRIPE_COFFEE_URL = 'https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X';
+const SOLANA_WALLET = 'GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK';
+const GITHUB_REPO_URL = 'https://github.com/1nc0gn30/skate-archive-heaven';
+const NULLAI_URL = 'https://nullai.tech';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>('skaters');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedItem, setSelectedItem] = useState<ArchiveItem | null>(null);
+  const [selectedDecade, setSelectedDecade] = useState<Decade | 'All'>('All');
+  const [selectedStyle, setSelectedStyle] = useState<StyleCategory>('All');
+  const [selectedBrandCategory, setSelectedBrandCategory] = useState<BrandCategoryFilter>('All');
+  const [timelineCategory, setTimelineCategory] = useState<TimelineCategory | 'All'>('All');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [exportScope, setExportScope] = useState<ExportScope>('filtered');
+
+  const [selectedEntry, setSelectedEntry] = useState<SelectedArchiveEntry | null>(null);
+  const [bookmarks, setBookmarks] = useState<Set<string>>(() => loadBookmarks());
+  const [quizStats, setQuizStats] = useState<QuizStats>(() => loadQuizStats());
+
+  // Arcade HUD state
   const [score, setScore] = useState(0);
   const [specialMeter, setSpecialMeter] = useState(0);
   const [isSpecial, setIsSpecial] = useState(false);
-  const [combo, setCombo] = useState<string[]>([]);
-  const comboTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  
-  // Music State
+  const [lastTrick, setLastTrick] = useState<string | null>(null);
+  const [eyeOffset, setEyeOffset] = useState({ x: 0, y: 0 });
+  const [copiedSolana, setCopiedSolana] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState<string | null>(null);
+
+  // Audio player state (opt-in only, preload="none", safe error handling)
   const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [audioUnavailable, setAudioUnavailable] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const trickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (audioRef.current) {
-      if (isPlaying) {
-        audioRef.current.play().catch(console.error);
-      } else {
-        audioRef.current.pause();
-      }
+    saveBookmarks(bookmarks);
+  }, [bookmarks]);
+
+  useEffect(() => {
+    saveQuizStats(quizStats);
+  }, [quizStats]);
+
+  useEffect(() => {
+    if (!audioRef.current) return;
+    if (isPlaying) {
+      audioRef.current.play().catch(() => {
+        setIsPlaying(false);
+        setAudioUnavailable(true);
+      });
+    } else {
+      audioRef.current.pause();
     }
   }, [isPlaying, currentTrackIndex]);
 
-  // Sound effect simulation visual
-  const [showFlash, setShowFlash] = useState(false);
-  const [showSplash, setShowSplash] = useState(true);
-  const [trickNotify, setTrickNotify] = useState<string | null>(null);
-  const [eyeOffset, setEyeOffset] = useState({ x: 0, y: 0 });
-
-  useEffect(() => {
-    const timer = setTimeout(() => setShowSplash(false), 2500);
-    return () => clearTimeout(timer);
-  }, []);
-
   useEffect(() => {
     const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-    const mouse = { x: 0, y: 0 };
-    const gyro = { x: 0, y: 0 };
-
-    const commit = () => {
-      setEyeOffset({
-        x: clamp(mouse.x + gyro.x, -8, 8),
-        y: clamp(mouse.y + gyro.y, -8, 8)
-      });
-    };
-
     const onPointerMove = (event: PointerEvent) => {
       const x = (event.clientX / window.innerWidth) * 2 - 1;
       const y = (event.clientY / window.innerHeight) * 2 - 1;
-      mouse.x = x * 6;
-      mouse.y = y * 6;
-      commit();
+      setEyeOffset({ x: clamp(x * 5, -5, 5), y: clamp(y * 5, -5, 5) });
     };
-
-    const onPointerLeave = () => {
-      mouse.x = 0;
-      mouse.y = 0;
-      commit();
-    };
-
-    const onDeviceOrientation = (event: DeviceOrientationEvent) => {
-      if (typeof event.gamma !== 'number' || typeof event.beta !== 'number') {
-        return;
-      }
-      gyro.x = clamp((event.gamma / 45) * 4, -4, 4);
-      gyro.y = clamp((event.beta / 45) * 3, -3, 3);
-      commit();
-    };
-
+    const onPointerLeave = () => setEyeOffset({ x: 0, y: 0 });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerleave', onPointerLeave);
-    window.addEventListener('deviceorientation', onDeviceOrientation);
-
     return () => {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerleave', onPointerLeave);
-      window.removeEventListener('deviceorientation', onDeviceOrientation);
     };
   }, []);
 
   useEffect(() => {
-    if (specialMeter >= 100) {
+    if (specialMeter >= 100 && !isSpecial) {
       setIsSpecial(true);
-      addScore(10000, "SPECIAL ACTIVATED!");
-      // Auto-reset special after some time
+      setScore((prev) => prev + 5000);
+      setLastTrick('SPECIAL ACTIVATED (+5,000)');
       const timer = setTimeout(() => {
         setIsSpecial(false);
         setSpecialMeter(0);
-      }, 15000);
+      }, 10000);
       return () => clearTimeout(timer);
     }
-  }, [specialMeter]);
+  }, [specialMeter, isSpecial]);
 
   useEffect(() => {
-    return () => {
-      if (comboTimeout.current) {
-        clearTimeout(comboTimeout.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!selectedItem) {
-      return;
-    }
+    if (!selectedEntry) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setSelectedItem(null);
-      }
+      if (event.key === 'Escape') setSelectedEntry(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedItem]);
+  }, [selectedEntry]);
 
-  const addScore = (points: number, trickName: string) => {
-    setScore(prev => prev + points);
-    setSpecialMeter(prev => Math.min(100, prev + 12));
-    setCombo(prev => [...prev, trickName].slice(-5));
-    setTrickNotify(trickName);
-    setShowFlash(true);
-    setTimeout(() => setShowFlash(false), 100);
-    setTimeout(() => setTrickNotify(null), 1000);
+  useEffect(() => {
+    return () => {
+      if (trickTimer.current) clearTimeout(trickTimer.current);
+    };
+  }, []);
 
-    if (comboTimeout.current) clearTimeout(comboTimeout.current);
-    comboTimeout.current = setTimeout(() => {
-      setCombo([]);
-    }, 2500);
+  const addScore = (points: number, trickLabel: string) => {
+    setScore((prev) => prev + points);
+    setSpecialMeter((prev) => Math.min(100, prev + 14));
+    setLastTrick(`${trickLabel} (+${points})`);
+    if (trickTimer.current) clearTimeout(trickTimer.current);
+    trickTimer.current = setTimeout(() => setLastTrick(null), 2400);
   };
 
-  const filteredSkaters = useMemo(() => 
-    SKATERS.filter(s => s.name.toLowerCase().includes(searchQuery.toLowerCase())),
-    [searchQuery]
+  const toggleBookmark = (type: ArchiveEntityType, id: string, label: string) => {
+    const key = makeBookmarkKey(type, id);
+    setBookmarks((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+        addScore(250, `SAVED ${label.toUpperCase().slice(0, 18)}`);
+      }
+      return next;
+    });
+  };
+
+  const isBookmarked = (type: ArchiveEntityType, id: string) => bookmarks.has(makeBookmarkKey(type, id));
+
+  const filteredSkaters = useMemo(
+    () =>
+      filterSkaters(SKATERS, {
+        query: searchQuery,
+        decade: selectedDecade,
+        style: selectedStyle,
+        savedOnly,
+        bookmarks,
+      }),
+    [searchQuery, selectedDecade, selectedStyle, savedOnly, bookmarks]
   );
 
-  const filteredBrands = useMemo(() => 
-    BRANDS.filter(b => b.name.toLowerCase().includes(searchQuery.toLowerCase())),
-    [searchQuery]
+  const filteredBrands = useMemo(
+    () =>
+      filterBrands(BRANDS, {
+        query: searchQuery,
+        decade: selectedDecade,
+        category: selectedBrandCategory,
+        savedOnly,
+        bookmarks,
+      }),
+    [searchQuery, selectedDecade, selectedBrandCategory, savedOnly, bookmarks]
   );
 
-  const filteredVideos = useMemo(() => 
-    VIDEOS.filter(v => v.title.toLowerCase().includes(searchQuery.toLowerCase())),
-    [searchQuery]
+  const filteredVideos = useMemo(
+    () =>
+      filterVideos(VIDEOS, {
+        query: searchQuery,
+        decade: selectedDecade,
+        savedOnly,
+        bookmarks,
+      }),
+    [searchQuery, selectedDecade, savedOnly, bookmarks]
   );
 
-  const filteredGames = useMemo(() => 
-    GAMES.filter(g => g.title.toLowerCase().includes(searchQuery.toLowerCase())),
-    [searchQuery]
+  const filteredGames = useMemo(
+    () =>
+      filterGames(GAMES, {
+        query: searchQuery,
+        decade: selectedDecade,
+        savedOnly,
+        bookmarks,
+      }),
+    [searchQuery, selectedDecade, savedOnly, bookmarks]
   );
+
+  const filteredTimeline = useMemo(
+    () => filterTimeline(TIMELINE_EVENTS, searchQuery, selectedDecade, timelineCategory),
+    [searchQuery, selectedDecade, timelineCategory]
+  );
+
+  const savedCounts = useMemo(() => {
+    return {
+      skaters: SKATERS.filter((s) => bookmarks.has(makeBookmarkKey('skater', s.id))),
+      brands: BRANDS.filter((b) => bookmarks.has(makeBookmarkKey('brand', b.id))),
+      videos: VIDEOS.filter((v) => bookmarks.has(makeBookmarkKey('video', v.id))),
+      games: GAMES.filter((g) => bookmarks.has(makeBookmarkKey('game', g.id))),
+    };
+  }, [bookmarks]);
+
+  const totalSaved = bookmarks.size;
+
+  const inspectByName = (name: string) => {
+    const lower = name.toLowerCase();
+    const skater = SKATERS.find((s) => s.name.toLowerCase() === lower);
+    if (skater) {
+      setSelectedEntry({ type: 'skater', data: skater });
+      addScore(350, getSkaterTrick(skater));
+      return;
+    }
+    const video = VIDEOS.find((v) => v.title.toLowerCase() === lower);
+    if (video) {
+      setSelectedEntry({ type: 'video', data: video });
+      addScore(350, 'TAPE INSPECT');
+      return;
+    }
+    const brand = BRANDS.find((b) => b.name.toLowerCase() === lower);
+    if (brand) {
+      setSelectedEntry({ type: 'brand', data: brand });
+      addScore(350, 'BRAND 50-50');
+      return;
+    }
+    const game = GAMES.find((g) => g.title.toLowerCase() === lower);
+    if (game) {
+      setSelectedEntry({ type: 'game', data: game });
+      addScore(350, 'GAME REVERT');
+      return;
+    }
+    setActiveTab('skaters');
+    setSearchQuery(name);
+    setSelectedDecade('All');
+    setSelectedStyle('All');
+    setSavedOnly(false);
+  };
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setSelectedDecade('All');
+    setSelectedStyle('All');
+    setSelectedBrandCategory('All');
+    setTimelineCategory('All');
+    setSavedOnly(false);
+  };
+
+  const triggerDownload = (format: 'json' | 'md') => {
+    const exportedAt = new Date().toISOString();
+    const payload =
+      exportScope === 'full'
+        ? {
+            scopeLabel: 'Complete Archive',
+            exportedAt,
+            skaters: SKATERS,
+            brands: BRANDS,
+            videos: VIDEOS,
+            games: GAMES,
+            timeline: TIMELINE_EVENTS,
+          }
+        : exportScope === 'saved'
+          ? {
+              scopeLabel: 'Saved Watchlist & Favorites',
+              exportedAt,
+              skaters: savedCounts.skaters,
+              brands: savedCounts.brands,
+              videos: savedCounts.videos,
+              games: savedCounts.games,
+            }
+          : {
+              scopeLabel: `Filtered View (${activeTab.toUpperCase()})`,
+              exportedAt,
+              skaters: activeTab === 'skaters' ? filteredSkaters : [],
+              brands: activeTab === 'brands' ? filteredBrands : [],
+              videos: activeTab === 'videos' ? filteredVideos : [],
+              games: activeTab === 'games' ? filteredGames : [],
+              timeline: activeTab === 'timeline' ? filteredTimeline : undefined,
+            };
+
+    const content =
+      format === 'json' ? buildArchiveJsonExport(payload) : buildArchiveMarkdownExport(payload);
+    const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/markdown;charset=utf-8';
+    const filename = `skate-archive-heaven-${exportScope}.${format}`;
+
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setExportFeedback(`Downloaded ${filename}`);
+    addScore(500, `EXPORT ${format.toUpperCase()}`);
+    setTimeout(() => setExportFeedback(null), 2800);
+  };
+
+  const handleCopySolana = async () => {
+    try {
+      await navigator.clipboard.writeText(SOLANA_WALLET);
+      setCopiedSolana(true);
+      setTimeout(() => setCopiedSolana(false), 2200);
+    } catch {
+      setCopiedSolana(false);
+    }
+  };
+
+  const catalogTab =
+    activeTab === 'skaters' || activeTab === 'brands' || activeTab === 'videos' || activeTab === 'games';
+
+  const activeResultCount =
+    activeTab === 'skaters'
+      ? filteredSkaters.length
+      : activeTab === 'brands'
+        ? filteredBrands.length
+        : activeTab === 'videos'
+          ? filteredVideos.length
+          : activeTab === 'games'
+            ? filteredGames.length
+            : activeTab === 'timeline'
+              ? filteredTimeline.length
+              : TRIVIA_QUESTIONS.length;
+
+  const availableDecades: Array<Decade | 'All'> =
+    activeTab === 'skaters'
+      ? ['All', '1980s', '1990s', '2000s', '2010s', '2020s']
+      : activeTab === 'brands'
+        ? ['All', '1970s', '1980s', '1990s', '2000s', '2010s']
+        : activeTab === 'videos'
+          ? ['All', '1980s', '1990s', '2000s', '2010s']
+          : ['All', '1990s', '2000s', '2010s', '2020s'];
 
   return (
     <div
-      className={`min-h-screen bg-[#000] text-[#fff] font-game selection:bg-[#f4d03f] selection:text-[#000] relative overflow-x-hidden ${isSpecial ? 'crt-flicker' : ''}`}
+      className="min-h-screen bg-[#080a10] bg-carbon-grid text-[#f8fafc] selection:bg-[#f4d03f] selection:text-black flex flex-col relative"
       style={{ '--eye-x': `${eyeOffset.x}px`, '--eye-y': `${eyeOffset.y}px` } as React.CSSProperties}
     >
-      <AnimatePresence>
-        {showSplash && (
-          <motion.div 
-            initial={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[1000] bg-black flex flex-col items-center justify-center"
-          >
-            <motion.div
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.5 }}
-              className="eyeball-logo mb-8"
-            >
-              <div className="eyeball-iris">
-                <div className="eyeball-pupil" />
-              </div>
-            </motion.div>
-            <motion.img 
-              initial={{ y: 20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.3 }}
-              src="/images/ui/neversoft-logo-splash.png" 
-              alt="Neversoft" 
-              className="h-24 md:h-32 grayscale invert"
-              referrerPolicy="no-referrer"
-            />
-            <motion.p 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 1 }}
-              className="mt-8 text-[#f4d03f] font-game tracking-[0.5em] text-sm animate-pulse"
-            >
-              LOADING ARCHIVE...
-            </motion.p>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div className="crt-overlay" aria-hidden="true" />
 
-      {/* CRT Overlay */}
-      <div className="crt-overlay" />
-      <div className="scanline-anim" />
-      
-      {/* Dynamic Background */}
-      <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-900/20 via-black to-purple-900/20 animate-gradient-slow" />
-        <div className="absolute inset-0 opacity-30">
-          <div className="absolute top-[-10%] left-[-10%] w-[120%] h-[120%] bg-[url('/images/ui/carbon-fibre.png')] opacity-20" />
-        </div>
-        {isSpecial && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="absolute inset-0 bg-yellow-500/10 mix-blend-overlay animate-pulse"
-          />
-        )}
-      </div>
-      
-      {/* Neversoft Watermark */}
-      <div className="fixed inset-0 pointer-events-none opacity-[0.02] z-0 flex items-center justify-center overflow-hidden">
-        <img 
-          src="/images/ui/neversoft-logo.png" 
-          alt="" 
-          className="w-[150%] grayscale invert rotate-12"
-          referrerPolicy="no-referrer"
-        />
-      </div>
-      
-      {/* Hidden Audio */}
-      <audio 
+      <audio
         ref={audioRef}
         src={SOUNDTRACK[currentTrackIndex].url}
-        onEnded={() => setCurrentTrackIndex(prev => (prev + 1) % SOUNDTRACK.length)}
-        loop={false}
+        preload="none"
+        onEnded={() => setCurrentTrackIndex((prev) => (prev + 1) % SOUNDTRACK.length)}
+        onError={() => {
+          setIsPlaying(false);
+          setAudioUnavailable(true);
+        }}
       />
-      
-      {/* Flash Effect */}
-      {showFlash && <div className="fixed inset-0 bg-white/10 z-[10000] pointer-events-none" />}
 
-      {/* Modern Navbar & HUD */}
-      <nav className="fixed top-0 left-0 w-full z-[150] flex flex-col">
-        {/* HUD Bar - Modern Glassmorphism */}
-        <div className="bg-black/60 backdrop-blur-md border-b border-white/5 h-10 md:h-12 flex items-center px-4 md:px-6">
-          <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
-            {/* Left: Tapes */}
-            <div className="flex items-center gap-3">
-              <span className="text-[8px] font-game text-white/40 hidden sm:inline">SECRET TAPES</span>
-              <div className="flex gap-1.5">
-                {[1, 2, 3, 4, 5].map(i => (
-                  <TooltipLabel
-                    key={i} 
-                    label={`${i * 10000} PTS`}
-                  >
-                    <div className={`cassette-tape-mini ${score >= i * 10000 ? 'collected' : ''}`} />
-                  </TooltipLabel>
+      {/* Sticky Header & Arcade HUD */}
+      <header className="sticky top-0 z-50 bg-[#080a10]/95 backdrop-blur-xl border-b border-white/10">
+        {/* Top Arcade HUD Strip */}
+        <div className="border-b border-white/10 bg-black/50 px-4 md:px-6 h-10 flex items-center">
+          <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="font-game text-[8px] text-[#8a96ad] hidden sm:inline">TAPES</span>
+              <div className="flex items-center gap-1.5" aria-label="Secret tapes collected">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div
+                    key={i}
+                    title={`Secret Tape ${i}: ${(i * 2500).toLocaleString()} PTS`}
+                    className={`cassette-tape-mini ${score >= i * 2500 ? 'collected' : ''}`}
+                  />
                 ))}
               </div>
+              {lastTrick && (
+                <span className="hidden md:inline-block font-mono text-xs text-[#22c55e] truncate ml-2">
+                  {lastTrick}
+                </span>
+              )}
             </div>
 
-            {/* Center: Special Meter */}
-            <div className="flex-1 max-w-[150px] md:max-w-[300px] mx-4">
-              <div className={`w-full h-3 md:h-4 border border-white/20 bg-black/40 relative overflow-hidden rounded-full ${isSpecial ? 'special-meter-glow' : ''}`}>
-                <motion.div 
-                  className={`h-full ${isSpecial ? 'bg-gradient-to-r from-yellow-400 via-orange-500 to-yellow-400 animate-pulse' : 'bg-[#f4d03f]'}`}
-                  initial={{ width: 0 }}
-                  animate={{ width: `${specialMeter}%` }}
+            <div className="flex-1 max-w-[140px] sm:max-w-[220px]">
+              <div
+                className={`w-full h-3 rounded-full bg-white/5 border border-white/15 overflow-hidden relative ${
+                  isSpecial ? 'special-meter-glow' : ''
+                }`}
+                role="progressbar"
+                aria-label="Special meter"
+                aria-valuenow={specialMeter}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className="h-full bg-[#f4d03f] transition-all duration-300"
+                  style={{ width: `${specialMeter}%` }}
                 />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className={`text-[6px] md:text-[8px] font-game ${isSpecial ? 'text-black' : 'text-white'} drop-shadow-md`}>
-                    {isSpecial ? 'S P E C I A L' : 'METER'}
+                <span
+                  className={`absolute inset-0 flex items-center justify-center font-game text-[7px] ${
+                    specialMeter > 55 ? 'text-black' : 'text-white'
+                  }`}
+                >
+                  {isSpecial ? 'SPECIAL' : 'SPECIAL METER'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="font-mono text-xs sm:text-sm text-[#f4d03f] font-semibold">
+                <span className="text-[#8a96ad] text-[10px] mr-1.5 hidden sm:inline">PTS</span>
+                {score.toLocaleString()}
+              </div>
+              <div className="hidden md:flex items-center gap-1 border-l border-white/10 pl-3">
+                <span className="font-mono text-[11px] text-[#8a96ad] truncate max-w-[140px]">
+                  {audioUnavailable ? 'Audio preview offline' : SOUNDTRACK[currentTrackIndex].title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAudioUnavailable(false);
+                    setIsPlaying((prev) => !prev);
+                  }}
+                  aria-label={isPlaying ? 'Pause soundtrack preview' : 'Play soundtrack preview'}
+                  aria-pressed={isPlaying}
+                  className={`w-7 h-7 rounded-md border flex items-center justify-center transition-colors ${
+                    isPlaying
+                      ? 'border-[#f4d03f] text-[#f4d03f] bg-[#f4d03f]/10'
+                      : 'border-white/15 text-[#b8c2d6] hover:text-white hover:border-white/35'
+                  }`}
+                >
+                  {isPlaying ? <Volume2 size={14} aria-hidden="true" /> : <Music size={14} aria-hidden="true" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAudioUnavailable(false);
+                    setCurrentTrackIndex((prev) => (prev + 1) % SOUNDTRACK.length);
+                  }}
+                  aria-label="Next soundtrack preview"
+                  className="w-7 h-7 rounded-md border border-white/15 text-[#b8c2d6] hover:text-white hover:border-white/35 flex items-center justify-center transition-colors"
+                >
+                  <SkipForward size={14} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Main Navigation Row */}
+        <div className="px-4 md:px-6 py-3">
+          <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setActiveTab('skaters')}
+                className="flex items-center gap-3 text-left group"
+              >
+                <div className="eyeball-logo" aria-hidden="true">
+                  <div className="eyeball-iris">
+                    <div className="eyeball-pupil" />
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <span className="block font-game text-[10px] sm:text-xs text-[#f4d03f] tracking-tight truncate">
+                    SKATE ARCHIVE HEAVEN
+                  </span>
+                  <span className="block font-mono text-[10px] sm:text-[11px] text-[#8a96ad] truncate">
+                    <span className="hidden sm:inline">CULTURAL &amp; EDUCATIONAL ARCHIVE · </span>
+                    <span className="sm:hidden">EDUCATIONAL ARCHIVE · </span>v2.0
                   </span>
                 </div>
-              </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!catalogTab) setActiveTab('skaters');
+                  setSavedOnly((prev) => !prev);
+                }}
+                aria-pressed={savedOnly}
+                className={`lg:hidden inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg font-mono text-xs border whitespace-nowrap shrink-0 transition-colors ${
+                  savedOnly
+                    ? 'bg-[#f4d03f] text-black border-[#f4d03f] font-semibold'
+                    : 'bg-white/5 text-[#f8fafc] border-white/15 hover:border-[#f4d03f]'
+                }`}
+              >
+                <Bookmark size={14} aria-hidden="true" />
+                <span>Saved ({totalSaved})</span>
+              </button>
             </div>
 
-            {/* Right: Score */}
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <span className="text-[8px] font-game text-[#f4d03f] mr-2 hidden sm:inline">SCORE</span>
-                <span className="text-sm md:text-xl font-game tracking-tighter text-[#f4d03f]">{score.toLocaleString()}</span>
-              </div>
+            <nav aria-label="Archive sections" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
+              <NavTab
+                active={activeTab === 'skaters'}
+                onClick={() => setActiveTab('skaters')}
+                label="Skaters"
+                count={SKATERS.length}
+                icon={<Users size={15} aria-hidden="true" />}
+              />
+              <NavTab
+                active={activeTab === 'brands'}
+                onClick={() => setActiveTab('brands')}
+                label="Brands"
+                count={BRANDS.length}
+                icon={<Shield size={15} aria-hidden="true" />}
+              />
+              <NavTab
+                active={activeTab === 'videos'}
+                onClick={() => setActiveTab('videos')}
+                label="Videos"
+                count={VIDEOS.length}
+                icon={<VideoIcon size={15} aria-hidden="true" />}
+              />
+              <NavTab
+                active={activeTab === 'games'}
+                onClick={() => setActiveTab('games')}
+                label="Games"
+                count={GAMES.length}
+                icon={<Gamepad2 size={15} aria-hidden="true" />}
+              />
+              <NavTab
+                active={activeTab === 'timeline'}
+                onClick={() => setActiveTab('timeline')}
+                label="Timeline"
+                icon={<Clock size={15} aria-hidden="true" />}
+              />
+              <NavTab
+                active={activeTab === 'trivia'}
+                onClick={() => setActiveTab('trivia')}
+                label="Trivia"
+                icon={<HelpCircle size={15} aria-hidden="true" />}
+              />
+            </nav>
+
+            <div className="hidden lg:flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!catalogTab) setActiveTab('skaters');
+                  setSavedOnly((prev) => !prev);
+                }}
+                aria-pressed={savedOnly}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg font-mono text-xs border transition-colors ${
+                  savedOnly
+                    ? 'bg-[#f4d03f] text-black border-[#f4d03f] font-semibold'
+                    : 'bg-white/5 text-[#f8fafc] border-white/15 hover:border-[#f4d03f]'
+                }`}
+              >
+                <Bookmark size={14} aria-hidden="true" />
+                <span>Saved ({totalSaved})</span>
+              </button>
             </div>
           </div>
         </div>
+      </header>
 
-        {/* Main Navbar */}
-        <div className="bg-black/90 border-b-2 border-[#f4d03f]/50 backdrop-blur-xl h-16 md:h-20 flex items-center px-4 md:px-6">
-          <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="eyeball-logo scale-75 md:scale-90 origin-center">
-                <div className="eyeball-iris">
-                  <div className="eyeball-pupil" />
+      {/* Main Content */}
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-8 md:py-10 space-y-8 relative z-10">
+        {/* Focused Hero Banner */}
+        <section className="archive-panel rounded-2xl p-6 md:p-8 border-l-4 border-l-[#f4d03f]">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="space-y-3 max-w-xl">
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#f4d03f]">
+                OPEN-ACCESS SKATEBOARDING ARCHIVE · 1960s–2020s
+              </p>
+              <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white leading-[1.08]">
+                Historical Skaters, Iconic Brands &amp; Classic Videos
+              </h1>
+              <p className="text-sm sm:text-base text-[#b8c2d6] leading-relaxed">
+                Search across {SKATERS.length} skaters, {BRANDS.length} brands, {VIDEOS.length} landmark skate videos, and {GAMES.length} games. Bookmark favorites to your local watchlist, walk the 1960s–2020s history timeline, test your knowledge, and export JSON or Markdown offline.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 lg:shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab('timeline')}
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg bg-[#f4d03f] text-black font-semibold text-sm whitespace-nowrap hover:bg-white transition-colors"
+              >
+                <Clock size={16} aria-hidden="true" />
+                Explore Timeline
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('trivia')}
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg bg-white/5 border border-white/15 text-white font-medium text-sm whitespace-nowrap hover:border-[#f4d03f] hover:text-[#f4d03f] transition-colors"
+              >
+                <HelpCircle size={16} aria-hidden="true" />
+                Take Trivia Quiz
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerDownload('json')}
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg bg-white/5 border border-white/15 text-[#b8c2d6] font-mono text-xs whitespace-nowrap hover:border-[#f4d03f] hover:text-white transition-colors"
+              >
+                <Download size={15} aria-hidden="true" />
+                Export JSON
+              </button>
+            </div>
+          </div>
+
+          {exportFeedback && (
+            <p role="status" className="mt-4 font-mono text-xs text-[#22c55e]">
+              ✓ {exportFeedback}
+            </p>
+          )}
+        </section>
+
+        {/* Interactive Views */}
+        {activeTab === 'timeline' ? (
+          <TimelineView
+            events={filteredTimeline}
+            totalEvents={TIMELINE_EVENTS.length}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            selectedDecade={selectedDecade}
+            onSelectDecade={setSelectedDecade}
+            selectedCategory={timelineCategory}
+            onSelectCategory={setTimelineCategory}
+            onInspectRelatedName={inspectByName}
+          />
+        ) : activeTab === 'trivia' ? (
+          <TriviaView
+            questions={TRIVIA_QUESTIONS}
+            stats={quizStats}
+            onAnswerRecorded={(correct, streak) => {
+              if (correct) addScore(1000, `TRIVIA STREAK x${streak}`);
+              setQuizStats((prev) => ({
+                ...prev,
+                totalAnswered: prev.totalAnswered + 1,
+                totalCorrect: prev.totalCorrect + (correct ? 1 : 0),
+                bestStreak: Math.max(prev.bestStreak, streak),
+                lastPlayedIso: new Date().toISOString(),
+              }));
+            }}
+            onQuizFinished={(correct, total, runBestStreak) => {
+              const percent = total > 0 ? Math.round((correct / total) * 100) : 0;
+              setQuizStats((prev) => ({
+                ...prev,
+                quizzesCompleted: prev.quizzesCompleted + 1,
+                bestScore: Math.max(prev.bestScore, correct),
+                bestPercent: Math.max(prev.bestPercent, percent),
+                bestStreak: Math.max(prev.bestStreak, runBestStreak),
+                lastPlayedIso: new Date().toISOString(),
+              }));
+            }}
+            onResetStats={() => setQuizStats({ ...DEFAULT_QUIZ_STATS })}
+          />
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Sidebar: Search, Era/Style Filters & Export */}
+            <aside aria-label="Archive filters and export" className="lg:col-span-3 space-y-5 lg:sticky lg:top-32">
+              <div className="archive-panel rounded-xl p-5 space-y-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-game text-[10px] text-[#f4d03f] uppercase tracking-wider">
+                    Filter Archive
+                  </h2>
+                  <span className="font-mono text-xs text-[#8a96ad]">
+                    {activeResultCount} shown
+                  </span>
+                </div>
+
+                {/* Full-Text Search */}
+                <div>
+                  <label htmlFor="archive-search" className="block font-mono text-xs text-[#8a96ad] mb-1.5">
+                    Full-text search
+                  </label>
+                  <div className="relative">
+                    <Search
+                      size={15}
+                      aria-hidden="true"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8a96ad]"
+                    />
+                    <input
+                      id="archive-search"
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search name, trick, era..."
+                      autoComplete="off"
+                      className="w-full min-h-[44px] rounded-lg bg-black/60 border border-white/15 pl-9 pr-3 py-2 text-sm text-white placeholder:text-white/35 focus:border-[#f4d03f]"
+                    />
+                  </div>
+                </div>
+
+                {/* Era / Decade Filter */}
+                <div>
+                  <p className="font-mono text-xs text-[#8a96ad] mb-2">Era / Decade</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableDecades.map((decade) => {
+                      const active = selectedDecade === decade;
+                      return (
+                        <button
+                          key={decade}
+                          type="button"
+                          onClick={() => setSelectedDecade(decade)}
+                          aria-pressed={active}
+                          className={`min-h-[36px] px-2.5 rounded-lg font-mono text-xs border transition-colors ${
+                            active
+                              ? 'bg-[#f4d03f] text-black border-[#f4d03f] font-semibold'
+                              : 'bg-black/40 text-[#b8c2d6] border-white/10 hover:border-white/30 hover:text-white'
+                          }`}
+                        >
+                          {decade}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Style Filter for Skaters */}
+                {activeTab === 'skaters' && (
+                  <div>
+                    <label htmlFor="style-filter" className="block font-mono text-xs text-[#8a96ad] mb-1.5">
+                      Skating Style
+                    </label>
+                    <select
+                      id="style-filter"
+                      value={selectedStyle}
+                      onChange={(e) => setSelectedStyle(e.target.value as StyleCategory)}
+                      className="w-full min-h-[44px] rounded-lg bg-black/60 border border-white/15 px-3 py-2 text-sm text-white focus:border-[#f4d03f]"
+                    >
+                      {STYLE_CATEGORIES.map((style) => (
+                        <option key={style} value={style} className="bg-[#101420] text-white">
+                          {style === 'All' ? 'All Styles' : style}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Category Filter for Brands */}
+                {activeTab === 'brands' && (
+                  <div>
+                    <p className="font-mono text-xs text-[#8a96ad] mb-2">Brand Category</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {BRAND_CATEGORIES.map((cat) => {
+                        const active = selectedBrandCategory === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setSelectedBrandCategory(cat)}
+                            aria-pressed={active}
+                            className={`min-h-[36px] px-2.5 rounded-lg font-mono text-xs border transition-colors ${
+                              active
+                                ? 'bg-[#f4d03f] text-black border-[#f4d03f] font-semibold'
+                                : 'bg-black/40 text-[#b8c2d6] border-white/10 hover:border-white/30 hover:text-white'
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Saved Watchlist Toggle & Reset */}
+                <div className="flex flex-col gap-2 pt-2 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setSavedOnly((prev) => !prev)}
+                    aria-pressed={savedOnly}
+                    className={`min-h-[44px] w-full px-3.5 rounded-lg border font-mono text-xs flex items-center justify-between transition-colors ${
+                      savedOnly
+                        ? 'bg-[#f4d03f]/15 border-[#f4d03f] text-[#f4d03f]'
+                        : 'bg-black/40 border-white/15 text-[#b8c2d6] hover:border-white/35 hover:text-white'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Bookmark size={14} aria-hidden="true" />
+                      Saved Watchlist Only
+                    </span>
+                    <span className="font-semibold">{totalSaved}</span>
+                  </button>
+
+                  {(searchQuery || selectedDecade !== 'All' || selectedStyle !== 'All' || selectedBrandCategory !== 'All' || savedOnly) && (
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="min-h-[40px] w-full px-3 rounded-lg bg-white/5 border border-white/10 text-xs font-mono text-[#b8c2d6] hover:text-white hover:border-white/30 inline-flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <RotateCcw size={13} aria-hidden="true" />
+                      Clear Active Filters
+                    </button>
+                  )}
                 </div>
               </div>
-              <div className="flex flex-col">
-                <span className="font-game text-[10px] md:text-xs italic tracking-tighter text-[#f4d03f] leading-none">SKATE ARCHIVE</span>
-                <span className="text-[8px] font-game text-white/40">NEVERSOFT LEGACY</span>
-              </div>
-            </div>
-            
-            <div className="hidden lg:flex items-center gap-1">
-              <NavTab active={activeTab === 'skaters'} onClick={() => setActiveTab('skaters')} label="SKATERS" icon={<Users size={14} />} />
-              <NavTab active={activeTab === 'brands'} onClick={() => setActiveTab('brands')} label="BRANDS" icon={<Shield size={14} />} />
-              <NavTab active={activeTab === 'videos'} onClick={() => setActiveTab('videos')} label="VIDEOS" icon={<VideoIcon size={14} />} />
-              <NavTab active={activeTab === 'games'} onClick={() => setActiveTab('games')} label="GAMES" icon={<Gamepad2 size={14} />} />
-            </div>
 
-            <div className="flex items-center gap-2">
-              <div className="hidden sm:flex flex-col items-end mr-4">
-                <p className="text-[8px] font-game text-white/40">NOW PLAYING</p>
-                <p className="text-[10px] font-game text-[#f4d03f] truncate max-w-[120px]">
-                  {SOUNDTRACK[currentTrackIndex].title} - {SOUNDTRACK[currentTrackIndex].artist}
+              {/* Client-Side Export Box */}
+              <div className="archive-panel rounded-xl p-5 space-y-3.5">
+                <h2 className="font-game text-[10px] text-[#f4d03f] uppercase tracking-wider">
+                  Export Archive
+                </h2>
+                <p className="text-xs text-[#b8c2d6] leading-relaxed">
+                  Download clean offline snapshots directly in your browser.
                 </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPlaying(!isPlaying)}
-                aria-label={isPlaying ? 'Mute soundtrack' : 'Play soundtrack'}
-                aria-pressed={isPlaying}
-                className={`p-2 rounded-full border-2 transition-all ${isPlaying ? 'border-[#f4d03f] text-[#f4d03f] bg-[#f4d03f]/10' : 'border-white/20 text-white/50 hover:border-white hover:text-white'}`}
-              >
-                {isPlaying ? <Volume2 size={18} /> : <Music size={18} />}
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrentTrackIndex(prev => (prev + 1) % SOUNDTRACK.length)}
-                aria-label="Skip soundtrack track"
-                className="p-2 text-white/50 hover:text-white transition-colors"
-              >
-                <SkipForward size={18} />
-              </button>
-            </div>
-          </div>
-        </div>
 
-        {/* Mobile Navigation Tabs - Modern Style */}
-        <div className="lg:hidden bg-white/5 border-t border-white/10 overflow-x-auto no-scrollbar">
-          <div className="flex items-center justify-center gap-1 h-12 px-4">
-            <NavTab active={activeTab === 'skaters'} onClick={() => setActiveTab('skaters')} label="SKATERS" icon={<Users size={12} />} />
-            <NavTab active={activeTab === 'brands'} onClick={() => setActiveTab('brands')} label="BRANDS" icon={<Shield size={12} />} />
-            <NavTab active={activeTab === 'videos'} onClick={() => setActiveTab('videos')} label="VIDEOS" icon={<VideoIcon size={12} />} />
-            <NavTab active={activeTab === 'games'} onClick={() => setActiveTab('games')} label="GAMES" icon={<Gamepad2 size={12} />} />
-          </div>
-        </div>
-      </nav>
-
-      {/* Trick Notification */}
-      <AnimatePresence>
-        {trickNotify && (
-          <motion.div 
-            initial={{ scale: 0.5, opacity: 0, y: 50 }}
-            animate={{ scale: 1.2, opacity: 1, y: 0 }}
-            exit={{ scale: 1.5, opacity: 0 }}
-            className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[1000] pointer-events-none"
-          >
-            <h2 className="text-4xl md:text-7xl font-game italic text-[#f4d03f] drop-shadow-[0_0_20px_rgba(244,208,63,0.8)] uppercase">
-              {trickNotify}
-            </h2>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Floating Combo List */}
-      <div className="fixed top-44 md:top-52 left-6 z-[100] pointer-events-none">
-        <AnimatePresence>
-          {combo.length > 0 && (
-            <motion.div 
-              initial={{ x: -20, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: 20, opacity: 0 }}
-              className="space-y-1"
-            >
-              {combo.map((c, i) => (
-                <p key={i} className="text-sm md:text-lg font-game text-[#2ecc71] italic drop-shadow-lg">+{c}</p>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* Main Game Menu Layout */}
-      <main className="pt-56 md:pt-64 pb-28 px-6 max-w-7xl mx-auto relative z-10" id="main-content">
-        <header className="mb-12 text-center relative">
-          <div className="absolute -top-12 left-1/2 -translate-x-1/2 opacity-20 pointer-events-none select-none">
-            <img 
-              src="/images/ui/neversoft-logo.png" 
-              alt="Neversoft" 
-              className="h-32 grayscale invert"
-              referrerPolicy="no-referrer"
-            />
-          </div>
-          <motion.div
-            initial={{ y: -20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            className="mb-4 inline-block"
-          >
-            <img 
-              src="/images/ui/thps-1-plus-2-logo.png" 
-              alt="THPS Logo" 
-              className="h-24 md:h-32 drop-shadow-[0_0_15px_rgba(244,208,63,0.5)]"
-              referrerPolicy="no-referrer"
-            />
-          </motion.div>
-          <motion.h1 
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="text-2xl md:text-4xl font-game italic text-[#f4d03f] drop-shadow-[4px_4px_0px_rgba(0,0,0,1)] mb-4 uppercase tracking-widest"
-          >
-            {activeTab} DATABASE
-          </motion.h1>
-          <div className="md:hidden flex justify-center gap-2 flex-wrap">
-            <TabButton active={activeTab === 'skaters'} onClick={() => { setActiveTab('skaters'); addScore(100, "MENU OLLIE"); }} label="SKATERS" />
-            <TabButton active={activeTab === 'brands'} onClick={() => { setActiveTab('brands'); addScore(100, "BRAND GRIND"); }} label="BRANDS" />
-            <TabButton active={activeTab === 'videos'} onClick={() => { setActiveTab('videos'); addScore(100, "VIDEO MANUAL"); }} label="VIDEOS" />
-            <TabButton active={activeTab === 'games'} onClick={() => { setActiveTab('games'); addScore(100, "GAME REVERT"); }} label="GAMES" />
-          </div>
-        </header>
-
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Left Side: Search/Filter */}
-          <div className="lg:col-span-1 space-y-6">
-            <div className="ps-border bg-[#1a1a2e] p-4">
-              <p className="text-[10px] font-game text-[#f4d03f] mb-4 uppercase">Filter Archive</p>
-              <div className="relative">
-                <input 
-                  type="text" 
-                  placeholder="TYPE HERE..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  aria-label={`Search ${activeTab}`}
-                  autoComplete="off"
-                  className="w-full bg-black border-2 border-white p-2 font-mono text-xl focus:outline-none focus:border-[#f4d03f]"
-                />
-              </div>
-            </div>
-
-            <div className="ps-border bg-[#1a1a2e] p-4 hidden lg:block">
-              <p className="text-[10px] font-game text-[#f4d03f] mb-4 uppercase">Stats</p>
-              <div className="space-y-4">
-                <StatBar label="HISTORY" value={85} />
-                <StatBar label="STYLE" value={95} />
-                <StatBar label="LEGACY" value={100} />
-                <StatBar label="GNARLY" value={90} />
-              </div>
-            </div>
-          </div>
-
-          {/* Right Side: Content Grid */}
-          <div className="lg:col-span-3">
-            <AnimatePresence mode="wait">
-              {activeTab === 'skaters' && (
-                <motion.div 
-                  key="skaters"
-                  initial={{ opacity: 0, x: 50 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -50 }}
-                  className="grid grid-cols-1 md:grid-cols-2 gap-4"
+                <label htmlFor="export-scope" className="sr-only">
+                  Export scope
+                </label>
+                <select
+                  id="export-scope"
+                  value={exportScope}
+                  onChange={(e) => setExportScope(e.target.value as ExportScope)}
+                  className="w-full min-h-[42px] rounded-lg bg-black/60 border border-white/15 px-3 py-2 font-mono text-xs text-white focus:border-[#f4d03f]"
                 >
+                  <option value="filtered" className="bg-[#101420]">
+                    Current Filtered View ({activeResultCount})
+                  </option>
+                  <option value="saved" className="bg-[#101420]">
+                    Saved Watchlist ({totalSaved})
+                  </option>
+                  <option value="full" className="bg-[#101420]">
+                    Complete Archive ({SKATERS.length + BRANDS.length + VIDEOS.length + GAMES.length} items)
+                  </option>
+                </select>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => triggerDownload('json')}
+                    className="min-h-[42px] px-3 rounded-lg bg-[#f4d03f] text-black font-semibold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-white transition-colors"
+                  >
+                    <FileJson size={14} aria-hidden="true" />
+                    JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerDownload('md')}
+                    className="min-h-[42px] px-3 rounded-lg bg-white/5 border border-white/15 text-white font-semibold text-xs inline-flex items-center justify-center gap-1.5 hover:border-[#f4d03f] hover:text-[#f4d03f] transition-colors"
+                  >
+                    <FileText size={14} aria-hidden="true" />
+                    Markdown
+                  </button>
+                </div>
+              </div>
+            </aside>
+
+            {/* Main Catalog Grid */}
+            <div className="lg:col-span-9">
+              {activeTab === 'skaters' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {filteredSkaters.length > 0 ? (
-                    filteredSkaters.map(skater => {
-                      const skaterTrick = getSkaterTrick(skater);
+                    filteredSkaters.map((skater) => {
+                      const trick = getSkaterTrick(skater);
+                      const saved = isBookmarked('skater', skater.id);
                       return (
-                        <RetroCard 
-                          key={skater.id} 
-                          title={skater.name} 
-                          subtitle={skater.era} 
-                          tag={skater.style}
-                          meta={skaterTrick}
-                          image={SKATER_IMAGES[skater.id]}
-                          onClick={() => {
-                            setSelectedItem({ ...skater, logo: SKATER_IMAGES[skater.id] });
-                            addScore(500, skaterTrick);
-                          }} 
-                        />
+                        <article
+                          key={skater.id}
+                          className="archive-card rounded-xl p-4 flex items-center justify-between gap-3"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedEntry({ type: 'skater', data: skater });
+                              addScore(500, trick);
+                            }}
+                            className="flex items-center gap-4 min-w-0 flex-1 text-left group"
+                          >
+                            <div className="w-16 h-16 rounded-lg overflow-hidden border border-white/15 bg-black/50 shrink-0">
+                              <img
+                                src={SKATER_IMAGES[skater.id]}
+                                alt={`Portrait of ${skater.name}, ${skater.style} skateboarder (${skater.era})`}
+                                loading="lazy"
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-mono text-[11px] text-[#f4d03f] uppercase tracking-wider truncate">
+                                {skater.style} · {skater.era}
+                              </p>
+                              <h3 className="text-lg font-bold text-white group-hover:text-[#f4d03f] transition-colors truncate">
+                                {skater.name}
+                              </h3>
+                              <p className="font-mono text-xs text-[#8a96ad] truncate mt-0.5">
+                                Signature: {trick}
+                              </p>
+                            </div>
+                          </button>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <BookmarkButton
+                              saved={saved}
+                              label={`Bookmark ${skater.name}`}
+                              onClick={() => toggleBookmark('skater', skater.id, skater.name)}
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Inspect ${skater.name}`}
+                              onClick={() => {
+                                setSelectedEntry({ type: 'skater', data: skater });
+                                addScore(500, trick);
+                              }}
+                              className="w-10 h-10 rounded-lg flex items-center justify-center text-[#8a96ad] hover:text-[#f4d03f] transition-colors"
+                            >
+                              <ChevronRight size={18} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </article>
                       );
                     })
                   ) : (
-                    <NoResultsCard label="No skaters matched your search." />
+                    <EmptyResults label="No skaters match your current search or filters." onReset={resetFilters} />
                   )}
-                </motion.div>
+                </div>
               )}
 
               {activeTab === 'brands' && (
-                <motion.div 
-                  key="brands"
-                  initial={{ opacity: 0, x: 50 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -50 }}
-                  className="grid grid-cols-1 md:grid-cols-2 gap-4"
-                >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {filteredBrands.length > 0 ? (
-                    filteredBrands.map(brand => (
-                      <RetroCard 
-                        key={brand.id} 
-                        title={brand.name} 
-                        subtitle={`EST. ${brand.founded}`} 
-                        tag="BRAND"
-                        onClick={() => { setSelectedItem(brand); addScore(500, "BRAND 50-50"); }} 
-                      />
-                    ))
+                    filteredBrands.map((brand) => {
+                      const saved = isBookmarked('brand', brand.id);
+                      return (
+                        <article
+                          key={brand.id}
+                          className="archive-card rounded-xl p-5 flex flex-col justify-between gap-4"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedEntry({ type: 'brand', data: brand });
+                                addScore(500, 'BRAND 50-50');
+                              }}
+                              className="text-left group flex-1 min-w-0"
+                            >
+                              <p className="font-mono text-[11px] text-[#f4d03f] uppercase tracking-wider">
+                                EST. {brand.founded} · {brand.category}
+                              </p>
+                              <h3 className="text-xl font-bold text-white group-hover:text-[#f4d03f] transition-colors mt-1">
+                                {brand.name}
+                              </h3>
+                              <p className="font-mono text-xs text-[#8a96ad] mt-1">
+                                Founders: {brand.founder}
+                              </p>
+                            </button>
+                            <BookmarkButton
+                              saved={saved}
+                              label={`Bookmark ${brand.name}`}
+                              onClick={() => toggleBookmark('brand', brand.id, brand.name)}
+                            />
+                          </div>
+                          <p className="text-sm text-[#b8c2d6] leading-relaxed line-clamp-2">
+                            {brand.description}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedEntry({ type: 'brand', data: brand });
+                              addScore(500, 'BRAND 50-50');
+                            }}
+                            className="inline-flex items-center gap-1.5 font-mono text-xs text-[#f4d03f] hover:text-white self-start transition-colors"
+                          >
+                            Read brand history <ChevronRight size={14} aria-hidden="true" />
+                          </button>
+                        </article>
+                      );
+                    })
                   ) : (
-                    <NoResultsCard label="No brands matched your search." />
+                    <EmptyResults label="No brands match your current search or filters." onReset={resetFilters} />
                   )}
-                </motion.div>
+                </div>
               )}
 
               {activeTab === 'videos' && (
-                <motion.div 
-                  key="videos"
-                  initial={{ opacity: 0, x: 50 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -50 }}
-                  className="grid grid-cols-1 md:grid-cols-2 gap-4"
-                >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {filteredVideos.length > 0 ? (
-                    filteredVideos.map(video => (
-                      <RetroVideoCard 
-                        key={video.id} 
-                        video={video} 
-                        onWatch={() => addScore(1000, "VIDEO WATCH")}
-                      />
-                    ))
+                    filteredVideos.map((video) => {
+                      const saved = isBookmarked('video', video.id);
+                      return (
+                        <article
+                          key={video.id}
+                          className="archive-card rounded-xl p-5 flex flex-col justify-between gap-4"
+                        >
+                          <div className="space-y-2.5">
+                            <div className="flex items-start justify-between gap-3">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedEntry({ type: 'video', data: video });
+                                  addScore(600, 'TAPE INSPECT');
+                                }}
+                                className="text-left group flex-1 min-w-0"
+                              >
+                                <p className="font-mono text-[11px] text-[#f4d03f] uppercase tracking-wider">
+                                  {video.brand} · {video.year}
+                                </p>
+                                <h3 className="text-xl font-bold text-white group-hover:text-[#f4d03f] transition-colors mt-0.5">
+                                  {video.title}
+                                </h3>
+                                <p className="font-mono text-xs text-[#8a96ad] mt-1">
+                                  Dir. {video.director}
+                                </p>
+                              </button>
+                              <BookmarkButton
+                                saved={saved}
+                                label={`Bookmark ${video.title}`}
+                                onClick={() => toggleBookmark('video', video.id, video.title)}
+                              />
+                            </div>
+
+                            <p className="text-sm text-[#b8c2d6] leading-relaxed">
+                              {video.description}
+                            </p>
+
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {video.skaters.slice(0, 4).map((skaterName) => (
+                                <button
+                                  key={skaterName}
+                                  type="button"
+                                  onClick={() => inspectByName(skaterName)}
+                                  className="px-2.5 py-1 rounded-md bg-white/5 border border-white/10 font-mono text-[11px] text-[#b8c2d6] hover:border-[#f4d03f] hover:text-[#f4d03f] transition-colors"
+                                >
+                                  {skaterName}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedEntry({ type: 'video', data: video });
+                                addScore(600, 'TAPE INSPECT');
+                              }}
+                              className="min-h-[42px] px-3 rounded-lg bg-white/5 border border-white/15 text-xs font-semibold text-white hover:border-[#f4d03f] hover:text-[#f4d03f] transition-colors"
+                            >
+                              Archive Notes
+                            </button>
+                            <a
+                              href={video.link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => addScore(1000, 'VIDEO WATCH')}
+                              className="min-h-[42px] px-3 rounded-lg bg-[#f4d03f] text-black text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-white transition-colors"
+                            >
+                              Watch Search
+                              <ExternalLink size={13} aria-hidden="true" />
+                            </a>
+                          </div>
+                        </article>
+                      );
+                    })
                   ) : (
-                    <NoResultsCard label="No videos matched your search." />
+                    <EmptyResults label="No skate videos match your current search or filters." onReset={resetFilters} />
                   )}
-                </motion.div>
+                </div>
               )}
 
               {activeTab === 'games' && (
-                <motion.div 
-                  key="games"
-                  initial={{ opacity: 0, x: 50 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -50 }}
-                  className="grid grid-cols-1 md:grid-cols-2 gap-6"
-                >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {filteredGames.length > 0 ? (
-                    filteredGames.map(game => (
-                      <RetroGameCard 
-                        key={game.id} 
-                        game={game}
-                        onClick={() => { setSelectedItem(game); addScore(500, "GAME REVERT"); }} 
-                      />
-                    ))
+                    filteredGames.map((game) => {
+                      const saved = isBookmarked('game', game.id);
+                      return (
+                        <article
+                          key={game.id}
+                          className="archive-card rounded-xl p-4 flex items-center justify-between gap-3"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedEntry({ type: 'game', data: game });
+                              addScore(500, 'GAME REVERT');
+                            }}
+                            className="flex items-center gap-4 min-w-0 flex-1 text-left group"
+                          >
+                            {game.logo && (
+                              <div className="w-16 h-20 rounded-lg overflow-hidden border border-white/15 bg-black/50 shrink-0">
+                                <img
+                                  src={game.logo}
+                                  alt={`Cover art for ${game.title} (${game.year})`}
+                                  loading="lazy"
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="font-mono text-[11px] text-[#f4d03f] uppercase tracking-wider">
+                                {game.year} · {game.platform}
+                              </p>
+                              <h3 className="text-lg font-bold text-white group-hover:text-[#f4d03f] transition-colors">
+                                {game.title}
+                              </h3>
+                              <p className="text-xs text-[#b8c2d6] line-clamp-2 mt-1">
+                                {game.description}
+                              </p>
+                            </div>
+                          </button>
+
+                          <BookmarkButton
+                            saved={saved}
+                            label={`Bookmark ${game.title}`}
+                            onClick={() => toggleBookmark('game', game.id, game.title)}
+                          />
+                        </article>
+                      );
+                    })
                   ) : (
-                    <NoResultsCard label="No games matched your search." />
+                    <EmptyResults label="No skateboarding games match your current search or filters." onReset={resetFilters} />
                   )}
-                </motion.div>
+                </div>
               )}
-            </AnimatePresence>
+            </div>
           </div>
-        </div>
+        )}
       </main>
 
       {/* Detail Modal */}
       <AnimatePresence>
-        {selectedItem && (
+        {selectedEntry && (
           <div
-            className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/95 backdrop-blur-xl"
-            onClick={() => setSelectedItem(null)}
+            className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+            onClick={() => setSelectedEntry(null)}
           >
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: 0.18 }}
               role="dialog"
               aria-modal="true"
               aria-labelledby="archive-detail-title"
-              onClick={(event) => event.stopPropagation()}
-              className="bg-black/40 border border-white/10 w-full max-w-3xl shadow-2xl rounded-2xl overflow-hidden backdrop-blur-2xl"
+              onClick={(e) => e.stopPropagation()}
+              className="bg-[#101420] border border-white/15 w-full max-w-2xl rounded-2xl overflow-hidden shadow-2xl"
             >
-              <div className="p-6 border-b border-white/10 flex justify-between items-center bg-white/5">
-                <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-[#f4d03f] animate-pulse" />
-                  <h2 className="font-game text-[10px] md:text-xs tracking-widest text-white/60 uppercase">ARCHIVE DATA // 0x{Math.floor(Math.random() * 1000).toString(16).toUpperCase()}</h2>
+              <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-black/40">
+                <span className="font-mono text-xs uppercase tracking-wider text-[#f4d03f]">
+                  {selectedEntry.type} ARCHIVE RECORD
+                </span>
+                <div className="flex items-center gap-2">
+                  <BookmarkButton
+                    saved={isBookmarked(selectedEntry.type, selectedEntry.data.id)}
+                    label="Toggle watchlist bookmark"
+                    onClick={() =>
+                      toggleBookmark(
+                        selectedEntry.type,
+                        selectedEntry.data.id,
+                        'name' in selectedEntry.data ? selectedEntry.data.name : selectedEntry.data.title
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEntry(null)}
+                    aria-label="Close archive record"
+                    className="w-10 h-10 rounded-lg bg-white/5 border border-white/15 flex items-center justify-center text-[#b8c2d6] hover:text-white hover:border-white/35"
+                  >
+                    <X size={18} aria-hidden="true" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedItem(null)} 
-                  aria-label="Close details dialog"
-                  className="w-10 h-10 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 transition-colors text-white/50 hover:text-white"
-                >
-                  <X size={20} />
-                </button>
               </div>
-              
-              <div className="p-6 md:p-10 max-h-[70vh] overflow-y-auto no-scrollbar">
-                <div className="flex flex-col md:flex-row gap-8 md:gap-12 mb-10">
-                  <div className="w-full md:w-2/5 aspect-square rounded-xl overflow-hidden border border-white/10 bg-black/40 group relative flex items-center justify-center">
-                    {selectedItem.logo ? (
-                      <img 
-                        src={selectedItem.logo} 
-                        alt={selectedItem.title || selectedItem.name} 
-                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center justify-center text-white/20 group-hover:text-[#f4d03f] transition-colors">
-                        {selectedItem.style ? <Users size={64} /> : selectedItem.founded ? <Shield size={64} /> : <VideoIcon size={64} />}
-                        <p className="mt-4 font-game text-[8px] uppercase tracking-widest opacity-50">NO VISUAL DATA</p>
+
+              <div className="p-6 max-h-[75vh] overflow-y-auto space-y-6">
+                {selectedEntry.type === 'skater' && (
+                  <>
+                    <div className="flex flex-col sm:flex-row gap-6 items-start">
+                      <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-xl overflow-hidden border border-white/15 bg-black/50 shrink-0">
+                        <img
+                          src={SKATER_IMAGES[selectedEntry.data.id]}
+                          alt={`Portrait of ${selectedEntry.data.name}, ${selectedEntry.data.style} skateboarder`}
+                          className="w-full h-full object-cover"
+                        />
                       </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
-                  </div>
-                  <div className="flex-1 flex flex-col justify-center">
-                    <motion.h3 
-                      initial={{ x: -20, opacity: 0 }}
-                      animate={{ x: 0, opacity: 1 }}
-                      transition={{ delay: 0.2 }}
-                      id="archive-detail-title"
-                      className="text-4xl md:text-6xl font-game text-[#f4d03f] mb-4 tracking-tighter leading-none"
-                    >
-                      {selectedItem.name || selectedItem.title}
-                    </motion.h3>
-                    
-                    <div className="flex flex-wrap gap-4 mb-6">
-                      <div className="px-3 py-1 rounded-full bg-white/5 border border-white/10">
-                        <p className="text-[7px] font-game text-white/40 mb-0.5">ERA / EST</p>
-                        <p className="font-mono text-sm text-white">{selectedItem.era || selectedItem.founded || selectedItem.year}</p>
-                      </div>
-                      <div className="px-3 py-1 rounded-full bg-white/5 border border-white/10">
-                        <p className="text-[7px] font-game text-white/40 mb-0.5">STYLE / PLATFORM</p>
-                        <p className="font-mono text-sm text-white">{selectedItem.style || selectedItem.founder || selectedItem.platform}</p>
+                      <div className="space-y-3">
+                        <h2 id="archive-detail-title" className="text-3xl font-bold text-white">
+                          {selectedEntry.data.name}
+                        </h2>
+                        <div className="flex flex-wrap gap-2 font-mono text-xs">
+                          <span className="px-2.5 py-1 rounded-md bg-[#f4d03f]/15 text-[#f4d03f] border border-[#f4d03f]/30">
+                            {selectedEntry.data.era}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-md bg-white/5 text-[#b8c2d6] border border-white/10">
+                            {selectedEntry.data.style}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-md bg-white/5 text-white border border-white/10">
+                            Trick: {getSkaterTrick(selectedEntry.data)}
+                          </span>
+                        </div>
+                        <p className="text-sm sm:text-base text-[#b8c2d6] leading-relaxed">
+                          {selectedEntry.data.description}
+                        </p>
                       </div>
                     </div>
-                  </div>
-                </div>
 
-                <div className="space-y-8">
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-6">
-                    <p className="font-mono text-xl md:text-2xl leading-relaxed text-white/80">
-                      {selectedItem.description}
-                    </p>
-                  </div>
-
-                  {selectedItem.notableVideos && (
-                    <div className="space-y-4">
-                      <p className="text-[8px] font-game text-[#f4d03f] tracking-widest">VIDEO APPEARANCES</p>
+                    <div className="space-y-2.5">
+                      <p className="font-mono text-xs uppercase tracking-wider text-[#f4d03f]">
+                        Notable Video Appearances
+                      </p>
                       <div className="flex flex-wrap gap-2">
-                        {selectedItem.notableVideos.map((v: string) => (
-                          <span key={v} className="px-4 py-2 rounded-lg bg-black/40 border border-white/10 font-mono text-sm text-white/60 hover:text-white hover:border-white/30 transition-all cursor-default">
-                            {v}
-                          </span>
+                        {selectedEntry.data.notableVideos.map((vid) => (
+                          <button
+                            key={vid}
+                            type="button"
+                            onClick={() => inspectByName(vid)}
+                            className="min-h-[38px] px-3.5 rounded-lg bg-black/45 border border-white/15 font-mono text-xs text-white hover:border-[#f4d03f] hover:text-[#f4d03f] transition-colors"
+                          >
+                            {vid}
+                          </button>
                         ))}
                       </div>
                     </div>
-                  )}
+                  </>
+                )}
 
-                  {selectedItem.url || selectedItem.link ? (
-                    <div className="pt-4">
-                      <a
-                        href={selectedItem.url || selectedItem.link || '#'}
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="w-full py-4 rounded-xl bg-[#f4d03f] text-black font-game text-sm flex items-center justify-center gap-3 hover:bg-white transition-all transform hover:scale-[1.02] active:scale-[0.98] shadow-[0_0_30px_rgba(244,208,63,0.3)]"
-                      >
-                        <VideoIcon size={20} />
-                        WATCH VIDEO
-                      </a>
+                {selectedEntry.type === 'brand' && (
+                  <div className="space-y-4">
+                    <div>
+                      <p className="font-mono text-xs uppercase tracking-wider text-[#f4d03f]">
+                        EST. {selectedEntry.data.founded} · {selectedEntry.data.category}
+                      </p>
+                      <h2 id="archive-detail-title" className="text-3xl font-bold text-white mt-1">
+                        {selectedEntry.data.name}
+                      </h2>
+                      <p className="font-mono text-sm text-[#8a96ad] mt-1">
+                        Founded by {selectedEntry.data.founder}
+                      </p>
                     </div>
-                  ) : selectedItem.platform ? (
-                    <div className="pt-4">
-                      <button
-                        type="button"
-                        className="w-full py-4 rounded-xl bg-[#f4d03f] text-black font-game text-sm flex items-center justify-center gap-3 hover:bg-white transition-all transform hover:scale-[1.02] active:scale-[0.98] shadow-[0_0_30px_rgba(244,208,63,0.3)]"
-                        onClick={() => addScore(2000, "GAME LAUNCHED")}
-                      >
-                        <Gamepad2 size={20} />
-                        PLAY GAME
-                      </button>
+                    <p className="text-base text-[#b8c2d6] leading-relaxed">
+                      {selectedEntry.data.description}
+                    </p>
+                  </div>
+                )}
+
+                {selectedEntry.type === 'video' && (
+                  <div className="space-y-5">
+                    <div>
+                      <p className="font-mono text-xs uppercase tracking-wider text-[#f4d03f]">
+                        {selectedEntry.data.brand} · {selectedEntry.data.year} · DIR. {selectedEntry.data.director}
+                      </p>
+                      <h2 id="archive-detail-title" className="text-3xl font-bold text-white mt-1">
+                        {selectedEntry.data.title}
+                      </h2>
                     </div>
-                  ) : null}
-                </div>
-              </div>
-              
-              <div className="p-6 border-t border-white/10 bg-white/5 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setSelectedItem(null)}
-                  className="px-8 py-3 rounded-full border border-white/20 font-game text-[10px] text-white/60 hover:text-white hover:border-white transition-all"
-                >
-                  CLOSE DATA
-                </button>
+                    <p className="text-base text-[#b8c2d6] leading-relaxed">
+                      {selectedEntry.data.description}
+                    </p>
+                    <div className="space-y-2">
+                      <p className="font-mono text-xs uppercase tracking-wider text-[#f4d03f]">
+                        Featured Skaters
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedEntry.data.skaters.map((name) => (
+                          <button
+                            key={name}
+                            type="button"
+                            onClick={() => inspectByName(name)}
+                            className="min-h-[38px] px-3.5 rounded-lg bg-black/45 border border-white/15 font-mono text-xs text-white hover:border-[#f4d03f] hover:text-[#f4d03f] transition-colors"
+                          >
+                            {name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <a
+                      href={selectedEntry.data.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => addScore(1000, 'VIDEO WATCH')}
+                      className="min-h-[46px] w-full rounded-xl bg-[#f4d03f] text-black font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-white transition-colors"
+                    >
+                      <VideoIcon size={17} aria-hidden="true" />
+                      Find Full Tape on YouTube
+                      <ExternalLink size={15} aria-hidden="true" />
+                    </a>
+                  </div>
+                )}
+
+                {selectedEntry.type === 'game' && (
+                  <div className="flex flex-col sm:flex-row gap-6 items-start">
+                    {selectedEntry.data.logo && (
+                      <div className="w-32 h-40 rounded-xl overflow-hidden border border-white/15 bg-black/50 shrink-0">
+                        <img
+                          src={selectedEntry.data.logo}
+                          alt={`Box art for ${selectedEntry.data.title} (${selectedEntry.data.year})`}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="space-y-3">
+                      <p className="font-mono text-xs uppercase tracking-wider text-[#f4d03f]">
+                        {selectedEntry.data.year} · {selectedEntry.data.platform}
+                      </p>
+                      <h2 id="archive-detail-title" className="text-3xl font-bold text-white">
+                        {selectedEntry.data.title}
+                      </h2>
+                      <p className="text-base text-[#b8c2d6] leading-relaxed">
+                        {selectedEntry.data.description}
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             </motion.div>
           </div>
         )}
       </AnimatePresence>
 
-      {/* Footer / Branding */}
-      <footer className="fixed bottom-0 left-0 w-full p-4 bg-black/90 border-t border-white/5 z-50 flex justify-between items-center backdrop-blur-md">
-        <div className="flex gap-4 items-center">
-          <div className="flex gap-1.5">
-            <div className="w-3 h-3 bg-red-500 rounded-full border border-white/20" />
-            <div className="w-3 h-3 bg-blue-500 rounded-full border border-white/20" />
-            <div className="w-3 h-3 bg-green-500 rounded-full border border-white/20" />
-            <div className="w-3 h-3 bg-yellow-500 rounded-full border border-white/20" />
+      {/* Clean Open-Access Attribution & Support Footer */}
+      <footer className="border-t border-white/10 bg-[#06080d] mt-12 relative z-10">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-white">
+                Engineered by{' '}
+                <a
+                  href={GITHUB_REPO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#f4d03f] hover:underline"
+                >
+                  Neal Frazier Tech (@1nc0gn30)
+                </a>{' '}
+                •{' '}
+                <a
+                  href={NULLAI_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#b8c2d6] hover:text-white hover:underline"
+                >
+                  NullAI Platform
+                </a>
+              </p>
+              <p className="text-xs text-[#8a96ad]">
+                100% free &amp; open-access educational skateboarding archive. Runs entirely client-side with zero paywalls.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <a
+                href={STRIPE_COFFEE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-lg bg-[#f4d03f] text-black font-semibold text-xs hover:bg-white transition-colors"
+              >
+                <Coffee size={15} aria-hidden="true" />
+                Buy Us a Coffee
+              </a>
+
+              <a
+                href={`solana:${SOLANA_WALLET}`}
+                className="inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-lg bg-white/5 border border-white/15 font-mono text-xs text-[#b8c2d6] hover:border-[#f4d03f] hover:text-white transition-colors"
+                title={`Solana tip address: ${SOLANA_WALLET}`}
+              >
+                SOL: {SOLANA_WALLET.slice(0, 6)}…{SOLANA_WALLET.slice(-4)}
+              </a>
+
+              <button
+                type="button"
+                onClick={handleCopySolana}
+                aria-label="Copy Solana tip wallet address"
+                className="inline-flex items-center gap-1.5 min-h-[42px] px-3 rounded-lg bg-white/5 border border-white/15 font-mono text-xs text-[#b8c2d6] hover:border-[#f4d03f] hover:text-white transition-colors"
+              >
+                {copiedSolana ? <Check size={14} className="text-[#22c55e]" aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                <span>{copiedSolana ? 'Copied' : 'Copy SOL'}</span>
+              </button>
+            </div>
           </div>
-          <p className="text-[8px] font-game text-white/20 tracking-widest">NEVERSOFT LEGACY // EST. 1994</p>
-        </div>
-        
-        <div className="flex items-center gap-6">
-          <div className="hidden md:flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-            <span className="text-[8px] font-game text-white/40 uppercase">SYSTEM ONLINE</span>
-          </div>
-          <div className="text-[8px] font-game text-white/20">
-            © 2026 SKATE ARCHIVE
+
+          <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-mono text-[11px] text-[#8a96ad]">
+            <span>
+              Source:{' '}
+              <a
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-white underline decoration-white/25"
+              >
+                github.com/1nc0gn30/skate-archive-heaven
+              </a>
+            </span>
+            <span>Solana Tip: {SOLANA_WALLET}</span>
           </div>
         </div>
       </footer>
@@ -741,192 +1431,78 @@ export default function App() {
   );
 }
 
-function TooltipLabel({ label, children }: { label: string, children: React.ReactNode }) {
-  return (
-    <span className="tooltip-wrap">
-      {children}
-      <span className="tooltip-bubble" role="tooltip">
-        {label}
-      </span>
-    </span>
-  );
-}
-
-function NavTab({ active, onClick, label, icon }: { active: boolean, onClick: () => void, label: string, icon: React.ReactNode }) {
+function NavTab({
+  active,
+  onClick,
+  label,
+  count,
+  icon,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  count?: number;
+  icon: React.ReactNode;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`flex items-center gap-2 px-4 py-2 font-game text-[10px] transition-all relative ${
-        active ? 'text-[#f4d03f]' : 'text-white/60 hover:text-white'
+      className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors shrink-0 ${
+        active
+          ? 'bg-[#f4d03f] text-black border-[#f4d03f]'
+          : 'bg-transparent text-[#b8c2d6] border-transparent hover:bg-white/5 hover:text-white'
       }`}
     >
       {icon}
-      {label}
-      {active && (
-        <motion.div 
-          layoutId="activeNav"
-          className="absolute bottom-[-16px] left-0 w-full h-1 bg-[#f4d03f]"
-        />
+      <span>{label}</span>
+      {typeof count === 'number' && (
+        <span className={`font-mono text-[10px] ${active ? 'text-black/75' : 'text-[#8a96ad]'}`}>
+          {count}
+        </span>
       )}
     </button>
   );
 }
 
-function TabButton({ active, onClick, label }: { active: boolean, onClick: () => void, label: string }) {
+function BookmarkButton({
+  saved,
+  label,
+  onClick,
+}: {
+  saved: boolean;
+  label: string;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`px-6 py-3 font-game text-[10px] transition-all ${
-        active 
-          ? 'bg-[#f4d03f] text-black scale-110 shadow-[4px_4px_0px_#000]' 
-          : 'bg-[#333] text-white hover:bg-[#555]'
+      aria-label={label}
+      aria-pressed={saved}
+      className={`w-11 h-11 rounded-lg border flex items-center justify-center transition-colors shrink-0 ${
+        saved
+          ? 'bg-[#f4d03f]/15 border-[#f4d03f] text-[#f4d03f]'
+          : 'bg-white/5 border-white/10 text-[#8a96ad] hover:text-white hover:border-white/30'
       }`}
     >
-      {label}
+      <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
     </button>
   );
 }
 
-function RetroGameCard({ game, onClick }: { game: Game, onClick: () => void }) {
+function EmptyResults({ label, onReset }: { label: string; onReset: () => void }) {
   return (
-    <motion.div 
-      whileHover={{ scale: 1.02, y: -4 }}
-      whileTap={{ scale: 0.99 }}
-      onClick={onClick}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onClick();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      className="modern-card p-4 cursor-pointer group flex gap-4 items-center rounded-lg overflow-hidden"
-    >
-      {game.logo && (
-        <div className="w-20 h-24 flex-shrink-0 bg-black/40 p-1 border border-white/10 rounded overflow-hidden">
-          <img 
-            src={game.logo} 
-            alt={game.title} 
-            className="w-full h-full object-cover"
-            referrerPolicy="no-referrer"
-          />
-        </div>
-      )}
-      <div className="flex-1">
-        <p className="text-[8px] font-game text-[#f4d03f] mb-1">GAME</p>
-        <h3 className="text-lg md:text-xl font-game tracking-tighter group-hover:text-[#f4d03f] transition-colors">{game.title}</h3>
-        <p className="font-mono text-sm md:text-lg text-white/40">{game.year} | {game.platform}</p>
-      </div>
-      <ChevronRight size={20} className="text-white/20 group-hover:text-[#f4d03f] group-hover:translate-x-1 transition-all" />
-    </motion.div>
-  );
-}
-
-function RetroCard({ title, subtitle, tag, onClick, image, meta }: { title: string, subtitle: string, tag: string, onClick: () => void, image?: string, meta?: string }) {
-  return (
-    <motion.div 
-      whileHover={{ y: -4 }}
-      whileTap={{ scale: 0.99 }}
-      onClick={onClick}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onClick();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      className="modern-card p-4 cursor-pointer group flex justify-between items-center rounded-lg"
-    >
-      <div className="flex items-center gap-4 min-w-0">
-        {image ? (
-          <div className="w-14 h-14 md:w-16 md:h-16 rounded-lg overflow-hidden border border-white/10 bg-black/30 flex-shrink-0">
-            <img src={image} alt={title} className="w-full h-full object-cover" />
-          </div>
-        ) : null}
-        <div className="min-w-0">
-          <p className="text-[8px] font-game text-[#f4d03f] mb-1">{tag}</p>
-          <h3 className="text-lg md:text-xl font-game tracking-tighter group-hover:text-[#f4d03f] transition-colors truncate">{title}</h3>
-          <p className="font-mono text-sm md:text-lg text-white/40 truncate">{subtitle}</p>
-          {meta ? <p className="font-mono text-[11px] md:text-xs text-white/60 truncate mt-1">TRICK: {meta}</p> : null}
-        </div>
-      </div>
-      <ChevronRight size={20} className="text-white/20 group-hover:text-[#f4d03f] group-hover:translate-x-1 transition-all" />
-    </motion.div>
-  );
-}
-
-function RetroVideoCard({ video, onWatch }: { video: Video, onWatch: () => void }) {
-  const youtubeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
-    `${video.title} ${video.brand} skate video`
-  )}`;
-
-  return (
-    <motion.div 
-      whileHover={{ y: -4 }}
-      className="modern-card p-6 cursor-pointer group rounded-xl flex flex-col justify-between"
-    >
-      <div className="flex justify-between items-start mb-4">
-        <div>
-          <p className="text-[8px] font-game text-[#f4d03f] mb-1 uppercase tracking-widest">{video.brand}</p>
-          <h3 className="text-xl md:text-2xl font-game tracking-tighter group-hover:text-[#f4d03f] transition-colors leading-none">{video.title}</h3>
-          <p className="font-mono text-sm text-white/40 mt-1">{video.year}</p>
-        </div>
-        <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center border border-white/10 group-hover:border-[#f4d03f]/50 transition-colors">
-          <VideoIcon size={18} className="text-white/20 group-hover:text-[#f4d03f]" />
-        </div>
-      </div>
-      
-      <div className="mb-6">
-        <div className="flex flex-wrap gap-2">
-          {video.skaters.slice(0, 3).map(s => (
-            <span key={s} className="text-[10px] font-mono bg-white/5 px-2 py-1 rounded border border-white/10 text-white/60">
-              {s}
-            </span>
-          ))}
-          {video.skaters.length > 3 && <span className="text-[10px] font-mono text-white/30 self-center">+{video.skaters.length - 3} MORE</span>}
-        </div>
-      </div>
-
-      <a 
-        href={youtubeSearchUrl}
-        target="_blank" 
-        rel="noopener noreferrer"
-        onClick={(e) => { e.stopPropagation(); onWatch(); }}
-        className="w-full py-3 rounded-lg bg-white/5 border border-white/10 text-white/60 font-game text-[10px] text-center hover:bg-[#f4d03f] hover:text-black hover:border-[#f4d03f] transition-all tracking-widest"
+    <div className="archive-panel rounded-xl p-10 text-center md:col-span-2 space-y-4">
+      <p className="text-base text-[#b8c2d6]">{label}</p>
+      <button
+        type="button"
+        onClick={onReset}
+        className="min-h-[44px] px-5 rounded-lg bg-[#f4d03f] text-black font-semibold text-sm hover:bg-white transition-colors"
       >
-        PLAY TAPE
-      </a>
-    </motion.div>
-  );
-}
-
-function NoResultsCard({ label }: { label: string }) {
-  return (
-    <div className="modern-card rounded-lg p-6 md:p-8 text-center text-white/70 md:col-span-2">
-      <p className="text-sm md:text-base font-mono">{label}</p>
-    </div>
-  );
-}
-
-function StatBar({ label, value }: { label: string, value: number }) {
-  return (
-    <div className="space-y-1">
-      <div className="flex justify-between items-center">
-        <span className="text-[8px] font-game">{label}</span>
-        <span className="text-[8px] font-game">{value}</span>
-      </div>
-      <div className="h-2 bg-black border border-white">
-        <motion.div 
-          initial={{ width: 0 }}
-          animate={{ width: `${value}%` }}
-          className="h-full bg-[#f4d03f]"
-        />
-      </div>
+        Reset Filters
+      </button>
     </div>
   );
 }

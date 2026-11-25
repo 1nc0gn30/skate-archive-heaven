@@ -3,47 +3,127 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Skate Archive Heaven</title>
-
-
-
-    <meta name="description" content="A comprehensive archive of historical skaters, iconic brands, and legendary skate videos." />
+    <title>Skate Archive Heaven — Historical Skaters, Brands, Videos &amp; Timeline (1960s–2020s)</title>
+    <meta
+      name="description"
+      content="Open-access educational skateboarding archive featuring 120 historical skaters, 20 iconic brands, 20 classic skate videos, 16 games, a 1960s–2020s history timeline, trivia quiz, and JSON/Markdown export."
+    />
     <meta name="author" content="Neal Frazier" />
     <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#0b0f19" />
+    <meta name="theme-color" content="#080a10" />
     <link rel="canonical" href="https://skate-archive-heaven.nealfrazier.tech/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Skate Archive Heaven" />
-    <meta property="og:title" content="Skate Archive Heaven" />
-    <meta property="og:description" content="A comprehensive archive of historical skaters, iconic brands, and legendary skate videos." />
+    <meta property="og:title" content="Skate Archive Heaven — Skateboarding History &amp; Cultural Archive" />
+    <meta
+      property="og:description"
+      content="Explore 120 skaters, 20 iconic brands, 20 classic skate videos, 16 games, an interactive 1960s–2020s timeline, and a skate history trivia quiz. 100% free and client-side."
+    />
     <meta property="og:url" content="https://skate-archive-heaven.nealfrazier.tech/" />
     <meta property="og:image" content="https://skate-archive-heaven.nealfrazier.tech/og-image.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Skate Archive Heaven preview image" />
+    <meta property="og:image:alt" content="Skate Archive Heaven cultural and educational skateboarding archive preview" />
+
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Skate Archive Heaven" />
-    <meta name="twitter:description" content="A comprehensive archive of historical skaters, iconic brands, and legendary skate videos." />
+    <meta name="twitter:site" content="@1nc0gn30" />
+    <meta name="twitter:creator" content="@1nc0gn30" />
+    <meta name="twitter:title" content="Skate Archive Heaven — Skateboarding History &amp; Cultural Archive" />
+    <meta
+      name="twitter:description"
+      content="Open-access educational archive of 120 skaters, 20 brands, 20 classic videos, 16 games, interactive 1960s–2020s timeline, and trivia quiz."
+    />
     <meta name="twitter:image" content="https://skate-archive-heaven.nealfrazier.tech/og-image.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "@id": "https://skate-archive-heaven.nealfrazier.tech/#app",
+            "name": "Skate Archive Heaven",
+            "url": "https://skate-archive-heaven.nealfrazier.tech/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web Browser",
+            "description": "Open-access cultural and educational archive cataloging historical skateboarders, iconic skate brands, legendary skate videos, classic skateboarding games, an interactive 1960s-2020s timeline, and a skate history trivia quiz.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "creator": {
+              "@type": "Organization",
+              "name": "Neal Frazier Tech",
+              "url": "https://nullai.tech",
+              "founder": {
+                "@type": "Person",
+                "name": "Neal Frazier",
+                "sameAs": "https://github.com/1nc0gn30"
+              }
+            }
+          },
+          {
+            "@type": "CollectionPage",
+            "@id": "https://skate-archive-heaven.nealfrazier.tech/#collection",
+            "name": "Skate Archive Heaven Cultural Collection",
+            "url": "https://skate-archive-heaven.nealfrazier.tech/",
+            "description": "Searchable educational catalog of 120 skateboarders, 20 brands, 20 skate videos, 16 games, and 20 historical milestones from the 1960s to the 2020s.",
+            "isPartOf": {
+              "@id": "https://skate-archive-heaven.nealfrazier.tech/#app"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://skate-archive-heaven.nealfrazier.tech/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What is included in Skate Archive Heaven?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Skate Archive Heaven catalogs 120 historical skateboarders, 20 iconic skate brands, 20 influential skate videos, 16 skateboarding video games, an interactive 1960s-2020s timeline, and a skate history trivia quiz with local score tracking."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is Skate Archive Heaven free and private?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Every section, filter, quiz, watchlist bookmark, and JSON or Markdown export runs 100% client-side in your browser with zero paywalls, zero logins, and zero external tracking servers. Bookmarks and quiz high scores stay in your browser localStorage."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I export the archive data or support the project?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "You can download the complete archive, current filtered results, or your personal saved watchlist as JSON or Markdown directly from the app. Optional voluntary support is available via Stripe Buy Us a Coffee or Solana tip links in the footer."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <a
       href="#main-content"
-      style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;"
-      onfocus="this.style.left='1rem';this.style.top='1rem';this.style.width='auto';this.style.height='auto';this.style.padding='0.5rem 0.75rem';this.style.background='#f4d03f';this.style.color='#000';this.style.zIndex='10000';"
-      onblur="this.style.left='-9999px';this.style.top='auto';this.style.width='1px';this.style.height='1px';this.style.padding='0';"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[10000] focus:px-4 focus:py-2 focus:bg-[#f4d03f] focus:text-black focus:font-semibold focus:rounded"
     >
-      Skip to content
+      Skip to main content
     </a>
     <div id="root"></div>
-    <form name="waitlist" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
-      <input type="hidden" name="form-name" value="waitlist" />
-      <input type="email" name="email" />
-      <input type="text" name="bot-field" />
-    </form>
-
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
