@@ -1,43 +1,49 @@
 # Skate Archive Heaven
 
-Open-access cultural and educational skateboarding archive built with React 19, TypeScript, Vite, and Tailwind CSS. Runs 100% client-side with zero paywalls, zero logins, and zero backend dependencies.
+Client-side skateboarding history archive built with React 19, TypeScript, and Vite cataloguing skaters, brands, videos, and games.
 
-- **Live URL**: https://skate-archive-heaven.nealfrazier.tech/
-- **Repository**: https://github.com/1nc0gn30/skate-archive-heaven
+## What It Does
 
-## What It Includes
+- **Historical Catalogue**: Indexes 120 skaters (`1980s–2020s`) with era, style, signature trick, bio, and local SVG cards; 20 skate brands (`1970s–2010s`); 20 classic skate videos (`1987–2018`) with clickable skater cross-links; and 16 skateboarding video games (`1999–2022`) with local box-art assets.
+- **Interactive History Timeline**: Displays 20 chronological milestones (`1960s–2020s`) filterable by decade, category, and full-text query with links into archive records.
+- **Skate History Trivia Quiz**: Provides 16 multi-era questions with historical explanations, streak tracking, era decks, shuffle mode, and `localStorage` persistence.
+- **Watchlist & Offline Export**: Bookmarks skaters, brands, videos, or games in `localStorage` and exports filtered views, watchlists, or the full archive to `.json` or `.md` with zero backend dependencies.
 
-- **120 Historical Skaters** (`1980s–2020s`) with era, style, signature trick, bio, notable video links, and verified local portrait/SVG cards.
-- **20 Iconic Skate Brands** (`1970s–2010s`) across Decks, Hardware, Media, and Footwear with founders and history notes.
-- **20 Classic Skate Videos** (`1987–2018`) with directors, featured skaters (clickable cross-links to skater records), historical context, and YouTube archive searches.
-- **16 Skateboarding Video Games** (`1999–2022`) with local box-art assets and platform notes.
-- **Interactive Skateboarding History Timeline (`1960s–2020s`)**: 20 chronological milestones filterable by decade, category, and full-text query with direct links into archive records.
-- **Skate History Trivia Quiz**: 16 multi-era questions with immediate historical explanations, streak tracking, era decks, shuffle mode, and `localStorage` persistence.
-- **Saved Watchlist & Offline Export**: Bookmark any skater, brand, video, or game in `localStorage` and download the filtered view, saved watchlist, or full archive as `.json` or `.md`.
+## Tech Stack & Structure
 
-## Commands
+- **Framework**: React 19, TypeScript 5.8, Vite 6
+- **Styling & UI**: Tailwind CSS 4 (`@tailwindcss/vite`, `@tailwindcss/typography`), Motion 12, Lucide React
+- **Testing & Hosting**: `tsx` test runner, Netlify SPA config (`netlify.toml`, `public/_redirects`)
+
+| Path | Purpose |
+| --- | --- |
+| `index.html` | Application HTML entrypoint |
+| `src/data.ts` | Skaters, brands, videos, games, and signature trick data |
+| `src/data-history.ts` | 1960s–2020s timeline milestones and 16-question trivia bank |
+| `src/lib/archive.ts` | Full-text search, decade/style filters, JSON/Markdown exporters, `localStorage` helpers |
+| `src/components/TimelineView.tsx` | Interactive timeline UI view |
+| `public/images/` | Local box-art (`games/`) and skater vector portraits (`skaters/`) |
+| `netlify.toml` | Production build (`dist`) and SPA security header configuration |
+
+## Quickstart
 
 ```bash
-npm install        # Install dependencies
-npm run dev        # Start local Vite dev server on :3000
-npm run lint       # Run TypeScript strict type-check (tsc --noEmit)
-npm test           # Run unit + SEO/asset guardrail test suite (tsx --test)
-npm run build      # Produce production bundle in dist/
-npm run preview    # Preview built dist/ bundle locally
+git clone https://github.com/1nc0gn30/skate-archive-heaven.git
+cd skate-archive-heaven
+npm install
+
+# Start local Vite dev server on port 3000
+npm run dev
+
+# Type-check and run tests
+npm run lint
+npm test
+
+# Build and preview production bundle
+npm run build
+npm run preview
 ```
 
-## Architecture
+---
 
-- `src/data.ts` — Skaters, brands, videos, games, soundtrack metadata, and signature trick helpers.
-- `src/data-history.ts` — 1960s–2020s timeline milestones and 16-question trivia bank.
-- `src/lib/archive.ts` — Full-text search, decade/style filtering, JSON/Markdown exporters, and safe `localStorage` helpers.
-- `src/components/TimelineView.tsx` — Interactive chronological timeline UI.
-- `src/components/TriviaView.tsx` — Interactive trivia knowledge check with persistent stats.
-- `tests/archive.test.ts` & `tests/guardrail.test.ts` — Automated unit tests and production SEO/AEO/asset/accessibility checks.
-
-## Attribution & Voluntary Support
-
-Engineered by [Neal Frazier Tech (@1nc0gn30)](https://github.com/1nc0gn30/skate-archive-heaven) • [NullAI Platform](https://nullai.tech).
-
-- Optional support: [Buy Us a Coffee (Stripe)](https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X)
-- Solana tip address: `GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK`
+Engineered by Neal Frazier Tech ([@1nc0gn30](https://github.com/1nc0gn30)) • [NullAI Platform](https://nullai.tech)
